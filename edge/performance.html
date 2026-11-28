@@ -55,7 +55,7 @@ ol li,ul li{margin:4px 0}
   <div class="tile"><div class="k">Disk</div><div class="v">49 / 114 GB</div><div class="d">raw ~515 MB/วัน, เก็บ 30 วัน</div></div>
 </div>
 
-<div class="note">สรุป: เครื่องรับงานทั้งสามตัวพร้อมกันได้สบาย ปัญหาเดียวที่เจอคือ <b>RAM ของ app โตขึ้นเรื่อยๆ</b> (2.9 GB → 4.6 GB ใน 36 ชม.) หาสาเหตุเจอแล้ว 2 ข้อ และแก้ใน commit <code>d4c7c24</code> ซึ่งจะมีผลหลัง restart service (ดู <a href="#ram">หัวข้อ 4</a>)</div>
+<div class="note">สรุป: เครื่องรับงานทั้งสามตัวพร้อมกันได้สบาย ปัญหาเดียวที่เจอคือ <b>RAM ของ app โตขึ้นเรื่อยๆ</b> (2.9 GB → 4.6 GB ใน 36 ชม.) หาสาเหตุเจอ 3 ข้อ แก้ใน commit <code>d4c7c24</code> และ <code>9d742c0</code> ตัวหลังมีผลหลัง restart ครั้งถัดไป (ดู <a href="#ram">หัวข้อ 4</a>)</div>
 
 <h2>1. เครื่องและสิ่งที่รันอยู่</h2>
 <div class="tbl"><table>
@@ -74,6 +74,7 @@ ol li,ul li{margin:4px 0}
 <tr><td>Capture + แปลง frame</td><td>ต่อเนื่อง</td><td class="n" rowspan="2">~50–55% ของ 1 core<br>(รวมกัน)</td><td class="n" rowspan="2">ฐาน ~2.9 GB</td><td>~58–68 frames/s, เขียน raw chunk ทุก 5 นาที</td></tr>
 <tr><td>Feature รายวินาที + ให้คะแนน A + กฎ B</td><td>ทุก 5 วินาที</td><td>ดูย้อนหลัง 90 วินาที, ตัดสินวินาทีที่ผ่านไปแล้ว ≥3 วินาที</td></tr>
 <tr><td>คำนวณ coverage ของ Brain Power <span class="pill warn">bug</span></td><td>ทุก 5 วินาที</td><td class="n">0.6–1.0 s ต่อรอบ</td><td class="n">copy ~900 MB ต่อรอบ</td><td>แก้แล้วใน <code>d4c7c24</code>: คำนวณใหม่ทุก 10 นาที</td></tr>
+<tr><td>Snapshot หน้า monitor <span class="pill warn">bug</span></td><td>ทุก 5 วินาที</td><td class="n">copy ~900 MB</td><td class="n">RSS ไต่ +1.4 GB</td><td>แก้แล้วใน <code>9d742c0</code>: ตัดแค่ 600 แถวล่าสุด</td></tr>
 <tr><td>เทรน A/B ใหม่</td><td>ทุก 1 ชั่วโมง</td><td class="n">1 core ~2 นาที</td><td class="n">+0.8 GB ชั่วคราว</td><td>รันใน thread แยก, ใช้ข้อมูล 28 วันล่าสุด (~1.86M วินาทีที่สะอาด)</td></tr>
 <tr><td>LightGBM shadow</td><td>ทุก chunk 5 นาที</td><td class="n">4.0–8.8 s</td><td class="n">143–264 MB</td><td>process แยก, nice 19, 1 thread, ไม่แจ้งเตือน · มี chunk หนึ่งใช้ 46 s ตอนที่สคริปต์ทดสอบ memory (nice 19 เหมือนกัน) แย่ง CPU อยู่</td></tr>
 <tr><td>Model C client</td><td>ทุก chunk</td><td class="n">~0</td><td class="n">~0</td><td>แค่ส่งข้อมูลผ่าน network</td></tr>
@@ -141,10 +142,22 @@ ol li,ul li{margin:4px 0}
 </table></div>
 <p>รอบนี้ RAM ที่เพิ่มตอนเทรน (+0.8 GB) ถูกคืนกลับหมด RSS ที่แกว่งขึ้นลง ~100 MB ทุกไม่กี่วินาทีคือ copy ของ coverage (สาเหตุ 1) เลยยังไม่เห็นการไต่ขึ้นรายชั่วโมงแบบในชุดทดสอบภายในชั่วโมงแรก แต่ RSS 4.6 GB หลังรัน 36 ชม. ยังเป็นหลักฐานว่ามันโตจริงในระยะยาว ข้อสรุปตอนนี้คือ 2 สาเหตุข้างบนเป็นตัวที่ทำให้ heap แตกเป็นชิ้น แต่ยังต้องวัด RSS หลัง restart ต่อเนื่องอย่างน้อย 1–2 วันเพื่อยืนยันว่าแก้หมด</p>
 
+<h3>สาเหตุ 3 (ตัวหลัก): หน้าสถานะ copy ข้อมูลทั้งหมดทุก 5 วินาที</h3>
+<p>หลัง restart ด้วยโค้ดที่แก้สาเหตุ 1–2 แล้ว (03:48) RSS เริ่มที่ 2.0 GB แต่ภายใน 5 นาทีไต่ขึ้นไป 3.4 GB ตามรอยดูแล้วเจออีกจุดหนึ่ง: ทุกรอบ app สร้าง snapshot สำหรับหน้า monitor และเอา 600 วินาทีล่าสุดมาวาดกราฟ วิธีที่ใช้คือ <code>pd.concat</code> ชิ้นข้อมูล 200 ชิ้นล่าสุดแล้วตัด tail แต่หลังจากรวมประวัติใหม่ ชิ้นแรกในรายการคือประวัติทั้งหมด (3.1 ล้านแถว) ทุกรอบเลย copy ~900 MB จนกว่าจะผ่านไปอีก 200 รอบ (~17 นาที) ซึ่งไม่เคยครบ เพราะประวัติถูกรวมใหม่ทุก 10 นาที (ก่อนแก้สาเหตุ 1 คือทุกรอบ ทำให้ copy 2 ครั้งต่อรอบ)</p>
+<p><b>แก้:</b> ตัดเฉพาะ tail ของแต่ละชิ้นแล้วต่อกัน ได้แถวเหมือนเดิมทุกแถว ใช้ 1.5 ms แทนการ copy 900 MB</p>
+<div class="tbl"><table>
+<tr><th>วัดบน service</th><th class="n">โค้ดเดิม</th><th class="n">แก้ 1–2 (<code>d4c7c24</code>)</th></tr>
+<tr><td>CPU ของ app (% ของ 1 core)</td><td class="n">50–55%</td><td class="n">43%</td></tr>
+<tr><td>RSS หลัง start</td><td class="n">2.9 GB</td><td class="n">2.0 GB</td></tr>
+<tr><td>RSS หลัง start 5 นาที</td><td class="n">2.9 GB</td><td class="n">3.4 GB</td></tr>
+<tr><td>Peak memory ของ LightGBM ที่บันทึก</td><td class="n">5,444 MB (ผิด)</td><td class="n">143 MB</td></tr>
+</table></div>
+
 <h3>สถานะ</h3>
 <ul>
-<li>แก้ทั้ง 2 ข้อใน commit <code>d4c7c24</code> (repo backend, branch main) <span class="pill warn">มีผลหลัง restart</span></li>
-<li>ที่คาดหลัง restart: CPU ของ app ลดลง ~10–20% ของ 1 core, RSS ไม่แกว่ง ~100 MB ทุกรอบ 5 วินาที และไม่โตจนถึงระดับ 4.6 GB ใน 36 ชม. <span class="pill warn">ยังไม่ได้ยืนยัน</span> ต้องวัด RSS ต่อ 1–2 วันหลัง restart</li>
+<li>commit ใน repo backend (branch main): <code>d4c7c24</code> (สาเหตุ 1–2), <code>9d742c0</code> (สาเหตุ 3), <code>6ec5496</code> (peak ของ LightGBM)</li>
+<li><code>d4c7c24</code> กับ <code>6ec5496</code> รันอยู่แล้วตั้งแต่ 03:48 · <code>9d742c0</code> <span class="pill warn">มีผลหลัง restart ครั้งถัดไป</span></li>
+<li>ที่คาดหลัง restart: RSS อยู่ใกล้ 2 GB แทนที่จะไต่ขึ้นไป 3+ GB และ CPU ลดลงอีก <span class="pill warn">ยังไม่ได้ยืนยัน</span> ต้องวัด RSS ต่อ 1–2 วัน</li>
 </ul>
 
 <h2>5. การโตของข้อมูลระยะยาว</h2>
@@ -162,7 +175,7 @@ ol li,ul li{margin:4px 0}
 <ul>
 <li><b>CPU:</b> เหลือมากกว่า 1 core ช่วงที่หนักสุดคือรอบเทรนรายชั่วโมง (1 core ~2 นาที) ถ้าชนกับ LightGBM ก็ยังไม่ทำให้ capture ตกหล่น เพราะ LightGBM รัน nice 19</li>
 <li><b>RAM ตอน start:</b> peak 5.4 GB เป็นจุดที่ใกล้เพดานที่สุด และจะสูงขึ้นตาม features.csv ถ้าจะลดต้องอ่าน features.csv เฉพาะช่วงที่ policy ใช้ (ข้อเดียวกับหัวข้อ 5)</li>
-<li><b>RAM:</b> หลังแก้ใน <code>d4c7c24</code> น่าจะคงที่ใกล้ระดับหลัง restart บวกกับ feature ที่โต ~25 MB/วัน ควรแก้ข้อ feature ในหัวข้อ 5 ก่อนรันต่อเนื่องเกิน 2–3 เดือน</li>
+<li><b>RAM:</b> หลังแก้ใน <code>d4c7c24</code> + <code>9d742c0</code> น่าจะคงที่ใกล้ระดับหลัง restart บวกกับ feature ที่โต ~25 MB/วัน ควรแก้ข้อ feature ในหัวข้อ 5 ก่อนรันต่อเนื่องเกิน 2–3 เดือน</li>
 <li><b>Disk:</b> พอ เพดาน raw 15.5 GB และยังว่าง 60 GB</li>
 <li><b>อุณหภูมิ:</b> 68–71 °C ถ้าย้ายเครื่องไปที่ปิดหรืออากาศร้อนควรดูซ้ำ</li>
 <li><b>ถ้าจะเพิ่มโมเดลอีก:</b> ควรรันแบบเดียวกับ LightGBM คือ process แยก, nice 19, 1 thread, ทำงานต่อ chunk ไม่ใช่ทุกวินาที</li>

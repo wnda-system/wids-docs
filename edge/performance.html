@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge sensor performance</title>
+<style>
+:root{--bg:#faf9f5;--card:#fff;--text:#1f1e1b;--muted:#5f5e5a;--line:#d3d1c7;--accent:#534ab7;--code:#f1efe8;
+--ok:#0f6e56;--ok-f:#e1f5ee;--warn:#993c1d;--warn-f:#faece7;--bar:#7f77dd;--bar2:#d85a30}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1b19;--card:#262522;--text:#ecebe6;--muted:#b4b2a9;--line:#444441;--accent:#afa9ec;--code:#2c2c2a;
+--ok:#5dcaa5;--ok-f:#04342c;--warn:#f0997b;--warn-f:#4a1b0c;--bar:#afa9ec;--bar2:#f0997b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans Thai","Sarabun","Leelawadee UI",system-ui,sans-serif;line-height:1.75;font-size:16px}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:28px;font-weight:600;margin:0 0 4px}
+h2{font-size:21px;font-weight:600;margin:44px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17px;font-weight:600;margin:24px 0 6px}
+.sub{color:var(--muted);margin:0 0 24px}
+a{color:var(--accent)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile .k{font-size:13px;color:var(--muted)}
+.tile .v{font-size:24px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+.tile .d{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl{overflow-x:auto}
+.note{border-left:3px solid var(--accent);padding:4px 14px;margin:14px 0;color:var(--muted)}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-f)}
+.pill.warn{color:var(--warn);background:var(--warn-f)}
+ol li,ul li{margin:4px 0}
+.bars{margin:10px 0 4px}
+.bar-row{display:grid;grid-template-columns:150px 1fr 80px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bar-row .track{background:var(--code);border-radius:4px;height:14px;overflow:hidden}
+.bar-row .fill{height:100%;background:var(--bar);border-radius:4px}
+.bar-row .fill.b{background:var(--bar2)}
+.bar-row .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+@media (max-width:520px){.bar-row{grid-template-columns:110px 1fr 64px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Performance ของ Edge sensor</h1>
+<p class="sub">วัดบนเครื่อง sensor จริงขณะรันตัวตรวจ A + B + LightGBM (shadow) · 29 พ.ย. 2026 · <a href="../index.html">กลับหน้ารวมเอกสาร</a></p>
+
+<div class="tiles">
+  <div class="tile"><div class="k">CPU load (2 core)</div><div class="v">0.7–0.9</div><div class="d">load average, ใช้ไม่ถึงครึ่ง</div></div>
+  <div class="tile"><div class="k">RAM ของ app</div><div class="v">2.9 GB</div><div class="d">หลัง restart · เครื่องเหลือว่าง ~4 GB</div></div>
+  <div class="tile"><div class="k">LightGBM ต่อ chunk 5 นาที</div><div class="v">4–9 s</div><div class="d">peak 143–264 MB, ไม่มีคิวค้าง</div></div>
+  <div class="tile"><div class="k">Disk</div><div class="v">49 / 114 GB</div><div class="d">raw ~515 MB/วัน, เก็บ 30 วัน</div></div>
+</div>
+
+<div class="note">สรุป: เครื่องรับงานทั้งสามตัวพร้อมกันได้สบาย ปัญหาเดียวที่เจอคือ <b>RAM ของ app โตขึ้นเรื่อยๆ</b> (2.9 GB → 4.6 GB ใน 36 ชม.) หาสาเหตุเจอแล้ว 2 ข้อ และแก้ใน commit <code>d4c7c24</code> ซึ่งจะมีผลหลัง restart service (ดู <a href="#ram">หัวข้อ 4</a>)</div>
+
+<h2>1. เครื่องและสิ่งที่รันอยู่</h2>
+<div class="tbl"><table>
+<tr><th>รายการ</th><th>ค่า</th></tr>
+<tr><td>CPU</td><td>Intel Celeron N4000, 2 core, 1.1 GHz (boost สูงสุด 2.6 GHz)</td></tr>
+<tr><td>RAM / swap</td><td>7.7 GB / 4 GB</td></tr>
+<tr><td>Storage</td><td>eMMC 114 GB (<code>/dev/mmcblk0p2</code>)</td></tr>
+<tr><td>Wi-Fi adapter</td><td>RTL88x2bu (USB) monitor mode, ช่อง 100 HT40+</td></tr>
+<tr><td>Service</td><td><code>wifi-capture.service</code> (Flask บน port 5000) · capture, ตัวตรวจ A/B และ LightGBM shadow อยู่ใน service เดียว</td></tr>
+<tr><td>Model C</td><td>รันบน server br1 ผ่าน SSH tunnel <code>model-c-tunnel.service</code> · <span class="pill warn">ตอนวัด service ฝั่ง server ปิดอยู่</span> (shadow mode ไม่กระทบการแจ้งเตือน)</td></tr>
+</table></div>
+
+<h2>2. งานแต่ละส่วนกินทรัพยากรเท่าไร</h2>
+<div class="tbl"><table>
+<tr><th>ส่วน</th><th>ความถี่</th><th class="n">CPU</th><th class="n">RAM</th><th>หมายเหตุ</th></tr>
+<tr><td>Capture + แปลง frame</td><td>ต่อเนื่อง</td><td class="n" rowspan="2">~50–55% ของ 1 core<br>(รวมกัน)</td><td class="n" rowspan="2">ฐาน ~2.9 GB</td><td>~58–68 frames/s, เขียน raw chunk ทุก 5 นาที</td></tr>
+<tr><td>Feature รายวินาที + ให้คะแนน A + กฎ B</td><td>ทุก 5 วินาที</td><td>ดูย้อนหลัง 90 วินาที, ตัดสินวินาทีที่ผ่านไปแล้ว ≥3 วินาที</td></tr>
+<tr><td>คำนวณ coverage ของ Brain Power <span class="pill warn">bug</span></td><td>ทุก 5 วินาที</td><td class="n">0.6–1.0 s ต่อรอบ</td><td class="n">copy ~900 MB ต่อรอบ</td><td>แก้แล้วใน <code>d4c7c24</code>: คำนวณใหม่ทุก 10 นาที</td></tr>
+<tr><td>เทรน A/B ใหม่</td><td>ทุก 1 ชั่วโมง</td><td class="n">1 core ~2 นาที</td><td class="n">+0.8 GB ชั่วคราว</td><td>รันใน thread แยก, ใช้ข้อมูล 28 วันล่าสุด (~1.86M วินาทีที่สะอาด)</td></tr>
+<tr><td>LightGBM shadow</td><td>ทุก chunk 5 นาที</td><td class="n">4.0–8.8 s</td><td class="n">143–264 MB</td><td>process แยก, nice 19, 1 thread, ไม่แจ้งเตือน · มี chunk หนึ่งใช้ 46 s ตอนที่สคริปต์ทดสอบ memory (nice 19 เหมือนกัน) แย่ง CPU อยู่</td></tr>
+<tr><td>Model C client</td><td>ทุก chunk</td><td class="n">~0</td><td class="n">~0</td><td>แค่ส่งข้อมูลผ่าน network</td></tr>
+<tr><td>Cleanup ตาม retention</td><td>วันละครั้ง 03:00</td><td class="n">สั้นมาก</td><td class="n">—</td><td>ลบ raw ที่เก่ากว่า 30 วัน</td></tr>
+<tr><td>Start service</td><td>ตอน restart</td><td class="n">~2.5 นาที</td><td class="n">—</td><td>โหลด features.csv + เทรนครั้งแรกก่อนเริ่ม capture</td></tr>
+</table></div>
+
+<h3>เวลา CPU ใน 1 ชั่วโมง (ประมาณ)</h3>
+<div class="card">
+<div class="bars">
+  <div class="bar-row"><span>Capture + A + B</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val">~1,290 s</span></div>
+  <div class="bar-row"><span>Coverage bug</span><div class="track"><div class="fill b" style="width:45%"></div></div><span class="val">~580 s</span></div>
+  <div class="bar-row"><span>เทรนรายชั่วโมง</span><div class="track"><div class="fill" style="width:9.3%"></div></div><span class="val">~120 s</span></div>
+  <div class="bar-row"><span>LightGBM</span><div class="track"><div class="fill" style="width:5.8%"></div></div><span class="val">~75 s</span></div>
+</div>
+<p class="sub" style="margin:6px 0 0;font-size:13.5px">เครื่องมี CPU 7,200 core-วินาทีต่อชั่วโมง (2 core) รวมทุกส่วนใช้ ~2,070 s (~29%) · app ใช้ ~1,870 s/ชม. (52% ของ 1 core) ในนั้นเป็นส่วน coverage ~580 s (0.6–1.0 s ทุก 5 s) แท่งแรกคือส่วนที่เหลือ · เทรนกับ LightGBM คิดแยก</p>
+</div>
+
+<h2>3. ผลวัดทรัพยากร</h2>
+<div class="tbl"><table>
+<tr><th>ตัวชี้วัด</th><th class="n">ค่า</th><th>อ่านว่า</th></tr>
+<tr><td>Load average (1/5/15 นาที)</td><td class="n">0.66 / 0.89 / 0.92</td><td><span class="pill ok">ปกติ</span> จาก 2 core · ก่อน restart วัดได้ ~2.1</td></tr>
+<tr><td>CPU ของ app (วัด 60 วินาที)</td><td class="n">50–55% ของ 1 core</td><td>ตอนมีคนเปิดหน้า monitor กับไม่มีก็ไม่ต่างกัน (status API ตอบใน ~23 ms)</td></tr>
+<tr><td>CPU pressure (PSI some / full)</td><td class="n">2.7% / 0%</td><td><span class="pill ok">ปกติ</span> แทบไม่มีงานต้องรอ CPU</td></tr>
+<tr><td>Memory pressure</td><td class="n">0%</td><td><span class="pill ok">ปกติ</span></td></tr>
+<tr><td>RAM ว่าง (MemAvailable)</td><td class="n">~4.0 GB</td><td>จาก 7.7 GB</td></tr>
+<tr><td>Swap ที่ใช้</td><td class="n">251 MB</td><td>ของเก่าค้างอยู่ ไม่ได้ swap อยู่ตอนวัด</td></tr>
+<tr><td>RSS ของ app</td><td class="n">2.9 GB → 4.6 GB</td><td><span class="pill warn">โตขึ้นเรื่อยๆ</span> หลัง restart → หลังรัน 36 ชม.</td></tr>
+<tr><td>Peak RSS ตอน start (VmHWM)</td><td class="n">5.4 GB</td><td><span class="pill warn">สูง</span> ช่วงโหลด features.csv + เทรนครั้งแรก เหลือ RAM ว่างแค่ ~2 GB ในช่วงนั้น</td></tr>
+<tr><td>อุณหภูมิ</td><td class="n">68–71 °C</td><td>ยังไม่ถึงเกณฑ์ throttle ของ N4000 (~105 °C)</td></tr>
+<tr><td>Status API latency</td><td class="n">20–93 ms</td><td>median 23 ms</td></tr>
+</table></div>
+
+<h2 id="ram">4. RAM โตขึ้นเรื่อยๆ: สาเหตุและการแก้</h2>
+<p>อาการ: หลัง restart app ใช้ RAM 2.9 GB รันไป 36 ชั่วโมงขึ้นเป็น 4.6 GB หลัง restart ครั้งล่าสุดก็โต +60 MB ในครึ่งชั่วโมงแรก ถ้าปล่อยหลายวันจะกิน RAM จนเหลือไม่พอให้รอบเทรนกับ LightGBM</p>
+
+<h3>สาเหตุ 1: coverage ของ Brain Power copy ข้อมูลทั้งหมดทุก 5 วินาที</h3>
+<p>ทุกรอบ 5 วินาที app คำนวณ Brain Power ซึ่งต้องนับว่าข้อมูลที่ policy เลือกครอบคลุมทุกชั่วโมงของสัปดาห์แล้วหรือยัง ผลนี้ตั้งใจให้ cache ไว้ 10 นาที แต่ key ของ cache มี "จำนวนแถว feature" อยู่ด้วย ซึ่งเปลี่ยนทุกรอบ เลย cache miss ทุกครั้ง แต่ละครั้งต้อง <code>pd.concat</code> ประวัติ feature ทั้งหมด (3.1 ล้านแถว ~900 MB ใน RAM) เป็นก้อนใหม่</p>
+<div class="tbl"><table>
+<tr><th>วัดบน sensor (copy ของ features.csv, nice 19)</th><th class="n">ค่า</th></tr>
+<tr><td>ขนาดข้อมูล feature ใน RAM</td><td class="n">3,103,449 แถว · 906 MB</td></tr>
+<tr><td>CPU ต่อรอบ (concat + mask + นับ slot)</td><td class="n">0.55–0.98 s</td></tr>
+<tr><td>คิดเป็นสัดส่วนของ 1 core (รอบละ 5 s)</td><td class="n">11–20%</td></tr>
+</table></div>
+<p><b>แก้:</b> key ของ cache เหลือแค่ policy + ช่วง 10 นาที และล้าง cache เมื่อมี cleanup ลบ feature เก่า coverage ที่ได้ช้ากว่าจริงไม่เกิน 10 นาที ซึ่งไม่มีผลกับ Brain Power ในทางปฏิบัติ</p>
+
+<h3>สาเหตุ 2: glibc ไม่คืน memory ที่ free แล้วให้ระบบ</h3>
+<p>ทุกชั่วโมง ตอนเทรน A/B ใหม่จะสร้างตารางฝึก, โมเดลใหม่ และ reference 300k แถว เสร็จแล้วโมเดลเก่าถูกปล่อย แต่ glibc malloc เก็บหน้า memory ที่ว่างไว้ใน process (heap fragmentation และ arena ของ thread ที่เทรน) RSS เลยไม่ลดลง ทดสอบด้วยข้อมูล 10 วัน (864k แถว) เทรน 4 รอบติดกันใน thread เหมือน app จริง:</p>
+<div class="tbl"><table>
+<tr><th>รอบเทรน</th><th class="n">RSS ไม่ trim</th><th class="n">RSS หลัง <code>malloc_trim(0)</code></th></tr>
+<tr><td>ก่อนเทรน (โหลดข้อมูลแล้ว)</td><td class="n">667 MB</td><td class="n">669 MB</td></tr>
+<tr><td>รอบ 1</td><td class="n">823 MB</td><td class="n">468 MB</td></tr>
+<tr><td>รอบ 2</td><td class="n">946 MB</td><td class="n">468 MB</td></tr>
+<tr><td>รอบ 3</td><td class="n">1,074 MB</td><td class="n">468 MB</td></tr>
+<tr><td>รอบ 4</td><td class="n">1,074 MB</td><td class="n">468 MB</td></tr>
+</table></div>
+<p><b>แก้:</b> เรียก <code>gc.collect()</code> + <code>malloc_trim(0)</code> หลังสลับโมเดลใหม่ทุกรอบ และหลัง cleanup ลบ feature ใช้เวลาไม่กี่ ms ต่อชั่วโมง</p>
+<h3>วัดรอบเทรนจริงบน service (03:39–03:41)</h3>
+<p>เก็บ RSS ของ app ทุก 30 วินาที ตั้งแต่ 02:53 ถึง 03:43 (101 ค่า) ครอบรอบเทรนรายชั่วโมงหนึ่งรอบ:</p>
+<div class="tbl"><table>
+<tr><th>ช่วง</th><th class="n">RSS</th><th class="n">RAM ว่าง</th><th class="n">Load</th></tr>
+<tr><td>ก่อนเทรน (03:33–03:39)</td><td class="n">2.79–2.89 GB</td><td class="n">~4.0 GB</td><td class="n">0.5–0.7</td></tr>
+<tr><td>ระหว่างเทรน (03:39:27–03:41:14, 1 นาที 47 วินาที)</td><td class="n">สูงสุด 3.67 GB</td><td class="n">ต่ำสุด 3.2 GB</td><td class="n">สูงสุด 1.9</td></tr>
+<tr><td>หลังเทรน (03:41–03:43)</td><td class="n">2.74–2.88 GB</td><td class="n">~4.1 GB</td><td class="n">1.0 → 0.6</td></tr>
+</table></div>
+<p>รอบนี้ RAM ที่เพิ่มตอนเทรน (+0.8 GB) ถูกคืนกลับหมด RSS ที่แกว่งขึ้นลง ~100 MB ทุกไม่กี่วินาทีคือ copy ของ coverage (สาเหตุ 1) เลยยังไม่เห็นการไต่ขึ้นรายชั่วโมงแบบในชุดทดสอบภายในชั่วโมงแรก แต่ RSS 4.6 GB หลังรัน 36 ชม. ยังเป็นหลักฐานว่ามันโตจริงในระยะยาว ข้อสรุปตอนนี้คือ 2 สาเหตุข้างบนเป็นตัวที่ทำให้ heap แตกเป็นชิ้น แต่ยังต้องวัด RSS หลัง restart ต่อเนื่องอย่างน้อย 1–2 วันเพื่อยืนยันว่าแก้หมด</p>
+
+<h3>สถานะ</h3>
+<ul>
+<li>แก้ทั้ง 2 ข้อใน commit <code>d4c7c24</code> (repo backend, branch main) <span class="pill warn">มีผลหลัง restart</span></li>
+<li>ที่คาดหลัง restart: CPU ของ app ลดลง ~10–20% ของ 1 core, RSS ไม่แกว่ง ~100 MB ทุกรอบ 5 วินาที และไม่โตจนถึงระดับ 4.6 GB ใน 36 ชม. <span class="pill warn">ยังไม่ได้ยืนยัน</span> ต้องวัด RSS ต่อ 1–2 วันหลัง restart</li>
+</ul>
+
+<h2>5. การโตของข้อมูลระยะยาว</h2>
+<div class="tbl"><table>
+<tr><th>ข้อมูล</th><th class="n">ตอนนี้</th><th class="n">โตต่อวัน</th><th>ขอบเขต</th></tr>
+<tr><td>Raw chunk (<code>raw/*.csv.gz</code>)</td><td class="n">11 GB · 6,185 ไฟล์</td><td class="n">~515 MB</td><td><span class="pill ok">มีเพดาน</span> เก็บ 30 วัน ≈ 15.5 GB</td></tr>
+<tr><td>LightGBM predictions</td><td class="n">60 KB</td><td class="n">~14 MB</td><td><span class="pill ok">มีเพดาน</span> ลบตาม raw (30 วัน) ≈ 0.4 GB</td></tr>
+<tr><td><code>features.csv</code> บน disk</td><td class="n">605 MB (862 ชม.)</td><td class="n">~17 MB</td><td><span class="pill warn">ไม่มีเพดาน</span> feature retention ปิดอยู่</td></tr>
+<tr><td>Feature ใน RAM</td><td class="n">906 MB</td><td class="n">~25 MB</td><td><span class="pill warn">ไม่มีเพดาน</span> app โหลดประวัติทั้งหมดไว้ใน RAM</td></tr>
+<tr><td><code>alerts.jsonl</code></td><td class="n">9 MB</td><td class="n">น้อย</td><td>ใน RAM เก็บแค่ 500 อันล่าสุด</td></tr>
+</table></div>
+<div class="note">ข้อนี้ยังไม่ได้แก้: feature ใน RAM โต ~25 MB/วัน ใน 6 เดือนจะเพิ่มอีก ~4.5 GB ซึ่งเครื่อง 7.7 GB รับไม่ไหว ทางเลือกคือเก็บใน RAM แค่ช่วงที่ policy ใช้เทรนได้ (28 วัน + 7 วัน calibration ≈ 0.9 GB) แล้วอ่านส่วนที่เก่ากว่าจาก disk เมื่อจำเป็น หรือเก็บเป็น float32 และเก็บคอลัมน์ <code>file</code> เป็น category ซึ่งลดได้ราวครึ่งหนึ่ง</div>
+
+<h2>6. ความเหลือของเครื่องและข้อแนะนำ</h2>
+<ul>
+<li><b>CPU:</b> เหลือมากกว่า 1 core ช่วงที่หนักสุดคือรอบเทรนรายชั่วโมง (1 core ~2 นาที) ถ้าชนกับ LightGBM ก็ยังไม่ทำให้ capture ตกหล่น เพราะ LightGBM รัน nice 19</li>
+<li><b>RAM ตอน start:</b> peak 5.4 GB เป็นจุดที่ใกล้เพดานที่สุด และจะสูงขึ้นตาม features.csv ถ้าจะลดต้องอ่าน features.csv เฉพาะช่วงที่ policy ใช้ (ข้อเดียวกับหัวข้อ 5)</li>
+<li><b>RAM:</b> หลังแก้ใน <code>d4c7c24</code> น่าจะคงที่ใกล้ระดับหลัง restart บวกกับ feature ที่โต ~25 MB/วัน ควรแก้ข้อ feature ในหัวข้อ 5 ก่อนรันต่อเนื่องเกิน 2–3 เดือน</li>
+<li><b>Disk:</b> พอ เพดาน raw 15.5 GB และยังว่าง 60 GB</li>
+<li><b>อุณหภูมิ:</b> 68–71 °C ถ้าย้ายเครื่องไปที่ปิดหรืออากาศร้อนควรดูซ้ำ</li>
+<li><b>ถ้าจะเพิ่มโมเดลอีก:</b> ควรรันแบบเดียวกับ LightGBM คือ process แยก, nice 19, 1 thread, ทำงานต่อ chunk ไม่ใช่ทุกวินาที</li>
+</ul>
+
+<h2>7. วิธีวัด</h2>
+<ul>
+<li>CPU ของ app: ส่วนต่าง <code>utime+stime</code> ใน <code>/proc/&lt;pid&gt;/stat</code> ช่วง 60 วินาที (ไม่ใช่ค่า %CPU เฉลี่ยตลอดอายุ process จาก <code>ps</code>)</li>
+<li>RSS: <code>VmRSS</code> จาก <code>/proc/&lt;pid&gt;/status</code> เก็บทุก 30 วินาที</li>
+<li>Pressure: <code>/proc/pressure/cpu</code> และ <code>/proc/pressure/memory</code> (avg10/60/300)</li>
+<li>LightGBM: เวลาจาก <code>lightgbm_shadow.jsonl</code> · peak memory ต้องวัดจาก VmRSS ของ child process เพราะค่า <code>ru_maxrss</code> ที่ infer.py รายงานสืบทอด peak ของ app หลักผ่าน fork/exec (ใน service อ่านได้ 5,444 MB ทุก chunk ซึ่งผิด) แก้ใน commit <code>6ec5496</code></li>
+<li>ทดสอบ memory กับ coverage: รันสคริปต์แยกบน copy ของ <code>features.csv</code> ด้วย nice 19 จะได้ไม่รบกวน app ที่รันอยู่</li>
+</ul>
+</main>
+</body>
+</html>

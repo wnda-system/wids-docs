@@ -9,6 +9,7 @@ the pages render at `https://wnda-system.github.io/wids-docs/`.
 | Page | What it covers |
 |---|---|
 | [detector-a/flow.html](detector-a/flow.html) | Data flow of detector A (unsupervised): live scoring, hourly retrain, Brain Power |
+| [detector-a/models.html](detector-a/models.html) | How each model works: the ensemble in use and the close alternatives |
 | [detector-a/model-comparison.html](detector-a/model-comparison.html) | How the unsupervised model was chosen: test design and results |
 
 Code lives in [wids-edge](https://github.com/wnda-system/wids-edge) (branch `poc-mo`, `POC_Mo/mo_app`).

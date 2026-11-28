@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge sensor summary</title>
+<style>
+:root{--bg:#faf9f5;--card:#fff;--text:#1f1e1b;--muted:#5f5e5a;--line:#d3d1c7;--accent:#534ab7;--code:#f1efe8;
+--ok:#0f6e56;--ok-f:#e1f5ee;--warn:#993c1d;--warn-f:#faece7;--mid:#854f0b;--mid-f:#faeeda;--off:#5f5e5a;--off-f:#f1efe8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1b19;--card:#262522;--text:#ecebe6;--muted:#b4b2a9;--line:#444441;--accent:#afa9ec;--code:#2c2c2a;
+--ok:#5dcaa5;--ok-f:#04342c;--warn:#f0997b;--warn-f:#4a1b0c;--mid:#fac775;--mid-f:#412402;--off:#b4b2a9;--off-f:#2c2c2a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans Thai","Sarabun","Leelawadee UI",system-ui,sans-serif;line-height:1.75;font-size:16px}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:28px;font-weight:600;margin:0 0 4px}
+h2{font-size:21px;font-weight:600;margin:40px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+.sub{color:var(--muted);margin:0 0 24px}
+a{color:var(--accent)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px}
+.verdict{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:12px;padding:14px 18px;margin:18px 0}
+.verdict b{font-size:17px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile .k{font-size:13px;color:var(--muted)}
+.tile .v{font-size:24px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+.tile .d{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl{overflow-x:auto}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-f)}
+.pill.mid{color:var(--mid);background:var(--mid-f)}
+.pill.warn{color:var(--warn);background:var(--warn-f)}
+.pill.off{color:var(--off);background:var(--off-f)}
+.note{border-left:3px solid var(--accent);padding:4px 14px;margin:14px 0;color:var(--muted)}
+ol li,ul li{margin:5px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>สรุปภาพรวม Edge sensor</h1>
+<p class="sub">สถานะการตรวจจับ, performance และสิ่งที่ต้องทำต่อ · ข้อมูล ณ 29 พ.ย. 2026 04:10 · <a href="../index.html">กลับหน้ารวมเอกสาร</a></p>
+
+<div class="verdict"><b>สรุป: Edge พร้อมใช้งานด้วยตัวตรวจ A + B</b><br>
+เครื่องรับโหลดได้สบาย รัน LightGBM แบบ shadow เพิ่มได้ ข้อเสี่ยงเดียวตอนนี้คือ RAM ของ app โตเร็ว แก้แล้วใน <code>9d742c0</code> แต่ต้อง restart service อีกรอบให้โค้ดมีผล แล้วดูต่อ 1–2 วัน</div>
+
+<div class="tiles">
+  <div class="tile"><div class="k">Brain Power ของ A</div><div class="v">98.5</div><div class="d">trusted · coverage 100, stability 96.8</div></div>
+  <div class="tile"><div class="k">False alarm ของ A</div><div class="v">1.1 /ชม.</div><div class="d">เกณฑ์ trust ≤ 5 /ชม. · วัด 24 ชม.</div></div>
+  <div class="tile"><div class="k">CPU load (2 core)</div><div class="v">0.7</div><div class="d">app ใช้ ~43% ของ 1 core</div></div>
+  <div class="tile"><div class="k">ข้อมูลที่เรียนรู้แล้ว</div><div class="v">863 ชม.</div><div class="d">เทรนจาก 28 วันล่าสุด (~1.29M วินาที)</div></div>
+</div>
+
+<h2>1. ตัวตรวจจับ</h2>
+<div class="tbl"><table>
+<tr><th>ตัว</th><th>ทำอะไร</th><th>รันที่</th><th>สถานะ</th></tr>
+<tr><td><b>A</b> unsupervised ensemble<br>(GMM + robust z + ECOD)</td><td>ให้คะแนนความผิดปกติทุกวินาที เทรนใหม่ทุกชั่วโมงจากข้อมูล 28 วันล่าสุด threshold ตั้งให้ ≤ 1 alarm/ชม. บนข้อมูล 7 วันที่ไม่ได้ใช้เทรน (ตอนนี้ 4.91)</td><td>edge</td><td><span class="pill ok">ใช้งานจริง</span> trusted</td></tr>
+<tr><td><b>B</b> rules</td><td>flood ของ deauth/disassoc/auth/assoc, ARP spoofing, evil twin (BSSID ใหม่ที่ใช้ SSID ที่รู้จัก, สองนาฬิกา TSF หลัง BSSID เดียว), deauth ที่ sequence ไม่ตรง เกณฑ์ปรับตามข้อมูลตอนเทรน</td><td>edge</td><td><span class="pill ok">ใช้งานจริง</span></td></tr>
+<tr><td><b>LightGBM</b> (Tong, wids-ml-service <code>4ec5fc2</code>)</td><td>จำแนก 8 คลาสทีละ window 50 frame ของแต่ละ chunk 5 นาที เทรนด้วย AWID3</td><td>edge (process แยก)</td><td><span class="pill mid">shadow</span> ไม่แจ้งเตือน</td></tr>
+<tr><td><b>C</b> supervised</td><td>รับข้อมูลจาก edge ผ่าน SSH tunnel แล้วทาย</td><td>server</td><td><span class="pill off">ปิด</span> ไม่กระทบ edge</td></tr>
+</table></div>
+
+<h3>ผลใน 24 ชม. ที่ผ่านมา</h3>
+<ul>
+<li><b>Alert ที่ส่งจริง:</b> 44 ครั้ง ทั้งหมดมาจาก B กฎ "ARP spoofing (one MAC claiming many IPs)" ส่วน A ไม่มี alert เดี่ยวๆ เลย <span class="pill mid">ควรดูว่าเป็นอุปกรณ์จริงหรือ false alarm</span></li>
+<li><b>LightGBM:</b> 16 chunk, 10,890 window, ทายว่า Evil_Twin 7,125 · Normal 2,428 · RogueAP 1,335 · Krack 2 คิดเป็นไม่ใช่ Normal 78% ทั้งที่เป็นทราฟฟิกปกติ แปลว่าโมเดลที่เทรนจาก AWID3 ยังใช้กับเครือข่ายเราไม่ได้ ต้องเทรนเพิ่มด้วยข้อมูลจาก sensor ก่อน</li>
+</ul>
+
+<h2>2. Performance</h2>
+<div class="tbl"><table>
+<tr><th>ทรัพยากร</th><th class="n">ค่า</th><th>สถานะ</th></tr>
+<tr><td>CPU</td><td class="n">load 0.7–0.9 · app 43% ของ 1 core</td><td><span class="pill ok">เหลือเกิน 1 core</span> ช่วงหนักสุดคือรอบเทรนรายชั่วโมง (~2 นาที, load ~1.9)</td></tr>
+<tr><td>LightGBM</td><td class="n">4–9 s ต่อ chunk · 143–264 MB</td><td><span class="pill ok">ปกติ</span> ไม่มีคิวค้าง, ไม่มี fail</td></tr>
+<tr><td>RAM ของ app</td><td class="n">2.0 GB → 4.4 GB ใน 21 นาที</td><td><span class="pill warn">ต้อง restart</span> ตัวการคือ snapshot ที่ copy ประวัติทั้งหมดทุก 5 วินาที แก้แล้วใน <code>9d742c0</code> แต่ยังไม่ได้รัน · RAM ว่างเหลือ 2.5 GB</td></tr>
+<tr><td>RAM ตอน start</td><td class="n">peak 5.4 GB</td><td><span class="pill mid">ใกล้เพดาน</span> โตตามขนาด features.csv</td></tr>
+<tr><td>Disk</td><td class="n">49 / 114 GB · raw ~515 MB/วัน</td><td><span class="pill ok">พอ</span> raw มีเพดาน 30 วัน (~15.5 GB)</td></tr>
+<tr><td>อุณหภูมิ</td><td class="n">68–71 °C</td><td><span class="pill ok">ปกติ</span></td></tr>
+</table></div>
+<p>รายละเอียดการวัด, งานแต่ละส่วนกินเท่าไร และการไล่หาสาเหตุ RAM: <a href="performance.html">Performance ของ Edge sensor</a></p>
+
+<h2>3. สิ่งที่ต้องทำต่อ</h2>
+<ol>
+<li><b>Restart <code>wifi-capture.service</code></b> ให้ <code>9d742c0</code> มีผล แล้วดู RSS ต่อ 1–2 วัน ควรอยู่ใกล้ 2 GB และไม่ไต่ขึ้น <span class="pill warn">ด่วนสุด</span></li>
+<li><b>จำกัด feature ใน RAM:</b> ตอนนี้โหลดประวัติทั้งหมด (โต ~25 MB/วัน ไม่มีเพดาน และดัน peak ตอน start) ควรเก็บแค่ช่วงที่ policy ใช้ (28 + 7 วัน) ต้องทำก่อนรันต่อเนื่องเกิน 2–3 เดือน</li>
+<li><b>ทดสอบการโจมตีจริงบน edge:</b> ที่วัดได้ตอนนี้เป็นฝั่ง false alarm บนทราฟฟิกปกติ ยังไม่มีผลล่าสุดว่า A + B จับ deauth, evil twin, ARP spoof ฯลฯ ได้กี่เปอร์เซ็นต์ (ระหว่างทดสอบให้ pause การเรียนรู้)</li>
+<li><b>ตรวจ alert ARP spoofing 44 ครั้ง:</b> ดูว่าเป็น MAC ไหน ถ้าเป็นอุปกรณ์ปกติ (เช่น router ที่ตอบแทนหลาย IP) ควรปรับกฎหรือเกณฑ์</li>
+<li><b>LightGBM:</b> ยังไม่ควรเปิดแจ้งเตือน เก็บผล shadow ไว้ใช้เทรนเพิ่มหรือ fine-tune ด้วยข้อมูลจาก sensor</li>
+<li><b>Model C:</b> ถ้าจะใช้ต่อ ต้องเปิด service ฝั่ง server ส่วน edge ต่อกลับได้เองโดยไม่ต้อง restart</li>
+</ol>
+
+<h2>4. อ้างอิง</h2>
+<ul>
+<li>โค้ด: <a href="https://github.com/wnda-system/wids-edge/tree/poc-mo">wids-edge</a> branch <code>poc-mo</code>, <code>POC_Mo/mo_app</code></li>
+<li>commit ล่าสุดใน repo backend (ยังไม่ได้ port ไป wids-edge): <code>d4c7c24</code>, <code>6ec5496</code>, <code>9d742c0</code></li>
+<li>เอกสารที่เกี่ยวข้อง: <a href="../detector-a/flow.html">Flow ข้อมูลของตัวตรวจ A</a> · <a href="../detector-a/models.html">หลักการทำงานของโมเดล</a> · <a href="performance.html">Performance ของ Edge</a></li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge test plan</title>
+<style>
+:root{--bg:#faf9f5;--card:#fff;--text:#1f1e1b;--muted:#5f5e5a;--line:#d3d1c7;--accent:#534ab7;--code:#f1efe8;
+--ok:#0f6e56;--ok-f:#e1f5ee;--warn:#993c1d;--warn-f:#faece7;--mid:#854f0b;--mid-f:#faeeda}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1b19;--card:#262522;--text:#ecebe6;--muted:#b4b2a9;--line:#444441;--accent:#afa9ec;--code:#2c2c2a;
+--ok:#5dcaa5;--ok-f:#04342c;--warn:#f0997b;--warn-f:#4a1b0c;--mid:#fac775;--mid-f:#412402}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans Thai","Sarabun","Leelawadee UI",system-ui,sans-serif;line-height:1.75;font-size:16px}
+main{max-width:900px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:28px;font-weight:600;margin:0 0 4px}
+h2{font-size:21px;font-weight:600;margin:44px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17px;font-weight:600;margin:24px 0 6px}
+.sub{color:var(--muted);margin:0 0 24px}
+a{color:var(--accent)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px}
+pre{background:var(--code);border-radius:10px;padding:12px 14px;overflow-x:auto;font-size:13.5px;line-height:1.55;margin:10px 0}
+pre code{background:none;padding:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:16px 0}
+.warnbox{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:12px 16px;margin:16px 0}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.tbl{overflow-x:auto}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-f)}
+.pill.mid{color:var(--mid);background:var(--mid-f)}
+.pill.warn{color:var(--warn);background:var(--warn-f)}
+.note{border-left:3px solid var(--accent);padding:4px 14px;margin:14px 0;color:var(--muted)}
+ol li,ul li{margin:5px 0}
+td.blank{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Test plan: การโจมตีและปัญหา performance บน Edge</h1>
+<p class="sub">ทดสอบว่าตัวตรวจ A (unsupervised) และ B (rules) จับการโจมตี 7 ประเภท และปัญหา performance 5 ประเภทได้จริงหรือไม่ · ฉบับร่าง 29 พ.ย. 2026 · <a href="../index.html">กลับหน้ารวมเอกสาร</a></p>
+
+<div class="note">ก่อนทดสอบจริงในแลบ ได้ลองจำลองปัญหา performance ลงในข้อมูลจริงไว้แล้ว ผลอยู่ที่ <a href="../detector-a/performance-anomalies.html">A จับปัญหา performance ได้ไหม</a> คอลัมน์ "ผลที่คาด" ด้านล่างอ้างจากผลนั้น</div>
+
+<h2>1. ขอบเขตและความปลอดภัย</h2>
+<div class="warnbox"><b>ทดสอบกับอุปกรณ์ของเราเองเท่านั้น</b>
+<ul>
+<li>ยิงใส่ <b>AP ทดสอบและ client ทดสอบของทีม</b> เท่านั้น ห้ามยิงใส่ SSID ขององค์กร (KUWIN, KUWIN-IOT, eduroam, AIS) หรือเครื่องของคนอื่น การ deauth หรือ evil twin ใส่เครือข่ายคนอื่นผิดกฎหมาย (พ.ร.บ.คอมพิวเตอร์) และไปตัดการใช้งานคนอื่นจริง</li>
+<li>คลื่นเป็นของใช้ร่วมกัน: การ flood (auth flood, RTS/CTS flood, beacon flood) กิน airtime ของ<b>ทุกคน</b>ในช่องเดียวกัน แม้จะยิงใส่ AP ของเราเอง ควรแจ้งฝ่าย IT หรือเจ้าของพื้นที่ก่อน, ทดสอบนอกเวลาใช้งาน, ยิงสั้นๆ (≤60 วินาที) และลดกำลังส่ง</li>
+<li>ARP spoofing ให้ทำบน LAN ทดสอบที่แยกออกมา (AP ทดสอบที่ไม่ได้ต่อเข้าเครือข่ายองค์กร)</li>
+<li>ถ้าทำได้ ให้ทดสอบในห้องที่แยกจากผู้ใช้อื่น หรือพื้นที่ที่ไม่มี AP ขององค์กรในช่อง 100</li>
+</ul></div>
+
+<h2>2. อุปกรณ์และการตั้งค่า</h2>
+<div class="tbl"><table>
+<tr><th>อุปกรณ์</th><th>รายละเอียด</th></tr>
+<tr><td>Sensor</td><td>เครื่อง edge ตัวปัจจุบัน ฟังช่อง 100 HT40+ (ไม่ต้องเปลี่ยนอะไร)</td></tr>
+<tr><td>AP ทดสอบ 2 ตัว</td><td>router ราคาถูก หรือ laptop + hostapd ตั้ง SSID ทดสอบ (เช่น <code>WIDS-TEST</code>) ช่อง 100 HT40+ · ตัวที่ 2 ใช้กับ roaming, sticky client, load imbalance, evil twin · สำหรับ ARP ต้องเป็น open network เพราะ sensor ถอดรหัส WPA2 ไม่ได้</td></tr>
+<tr><td>Client ทดสอบ 2–5 เครื่อง</td><td>laptop หรือมือถือของทีม ติด <code>iperf3</code> และ <code>ping</code> ไว้วัดผลจริง (throughput, latency)</td></tr>
+<tr><td>เครื่องยิง</td><td>laptop + Wi-Fi adapter ที่ทำ monitor mode / injection ได้ (คนละใบกับ sensor) · ชุด aircrack-ng, mdk4, hostapd, dsniff (arpspoof)</td></tr>
+<tr><td>Server iperf3</td><td>ต่อสายกับ AP ทดสอบ ใช้สร้างโหลดและวัด throughput</td></tr>
+<tr><td>เวลา</td><td>ทุกเครื่องเปิด NTP เวลาที่จดใน log จะได้ตรงกับเวลาของ alert</td></tr>
+</table></div>
+
+<h2>3. ขั้นตอนของทุกการทดสอบ</h2>
+<ol>
+<li><b>Pause การเรียนรู้</b> ก่อนเริ่ม ไม่งั้นทราฟฟิกที่ใช้ทดสอบจะเข้าไปอยู่ใน baseline แล้ว A จะเรียนรู้ว่าเป็นเรื่องปกติ (pause ได้สูงสุด 72 ชม. และวินาทีที่ pause จะถูกตัดออกจากการเทรนเองอัตโนมัติ)
+<pre><code>curl -X POST localhost:5000/api/monitor/training/pause -H 'Content-Type: application/json' -d '{"hours": 3}'</code></pre></li>
+<li>อัด <b>baseline 10 นาที</b> โดยเปิด AP ทดสอบไว้แต่ยังไม่ยิง ใช้เป็นตัวเทียบ false alarm</li>
+<li>เริ่มยิงหรือสร้างปัญหา จด <b>เวลาเริ่ม/จบ</b> (วินาที) ให้แต่ละครั้งนาน 60–120 วินาที</li>
+<li>เว้นอย่างน้อย <b>5 นาที</b> ก่อนการทดสอบถัดไป alert จะได้ไม่ปนกัน</li>
+<li>ทดสอบละ <b>3 รอบ</b> ที่ระดับความรุนแรงต่างกัน (เบา / กลาง / หนัก)</li>
+<li>ดึง alert ในช่วงเวลานั้นจาก <code>alerts.jsonl</code> (ตัวอย่างด้านล่าง) แล้วกรอกตารางในหัวข้อ 7</li>
+<li>จบแล้ว <b>resume การเรียนรู้</b>: <code>-d '{"hours": 0}'</code></li>
+</ol>
+<pre><code># alert ระหว่างเวลาเริ่ม-จบ (epoch วินาที) · รันใน mo_app/
+python3 -c "import json,sys; s,e=map(float,sys.argv[1:3])
+for l in open('captures/monitor/alerts.jsonl'):
+    a=json.loads(l)
+    if s-5 &lt;= a['start'] &lt;= e+60: print(a['start'], a['detector'], a['confidence'], a['types'], round(a.get('peak_score') or 0,2))" START END</code></pre>
+
+<h2>4. ส่วนที่ 1: การโจมตี 7 ประเภท</h2>
+<div class="tbl"><table>
+<tr><th>ID</th><th>การโจมตี</th><th>วิธีสร้างในแลบ (ยิงใส่ AP/client ทดสอบเท่านั้น)</th><th>ควรเด้งที่</th><th>ผ่านเมื่อ</th></tr>
+<tr><td>AT-1</td><td>Deauth flood</td><td><code>aireplay-ng --deauth</code> ใส่ BSSID ทดสอบ แบบ broadcast · 3 ระดับ: ~10, ~50, ~200 frame/วินาที</td><td>B <code>deauth</code> (เกณฑ์ตอนนี้ 19.2/วินาที)</td><td>alert ภายใน ≤10 วินาที ทุกครั้งที่เกินเกณฑ์</td></tr>
+<tr><td>AT-2</td><td>Deauth เจาะจง client</td><td><code>aireplay-ng --deauth</code> ระบุ <code>-c</code> เป็น client ทดสอบเครื่องเดียว จำนวนน้อย</td><td>B <code>deauth_to_one_client_10s</code>, <code>deauth_seq_out_of_order</code></td><td>alert แม้อัตราจะต่ำกว่าเกณฑ์ flood</td></tr>
+<tr><td>AT-3</td><td>Disassociation</td><td>mdk4 โหมด deauth/disassoc ใส่ BSSID ทดสอบ</td><td>B <code>disassoc</code> (เกณฑ์ 10/วินาที)</td><td>alert ภายใน ≤10 วินาที</td></tr>
+<tr><td>AT-4</td><td>Auth / Assoc flood</td><td>mdk4 โหมด auth flood ใส่ BSSID ทดสอบ</td><td>B <code>auth</code> (37.2), <code>assoc_req</code> (10.8)</td><td>alert ภายใน ≤10 วินาที</td></tr>
+<tr><td>AT-5</td><td>Evil twin / Rogue AP</td><td>ดูหมายเหตุด้านล่าง · AP ตัวที่ 2 (hostapd) ใช้ SSID เดียวกับ AP ทดสอบ ทั้งแบบ BSSID ใหม่ และแบบ clone BSSID</td><td>B <code>new_bssid_known_ssid</code>, <code>tsf_offset_switches</code>, <code>bssid_beacon_rate</code></td><td>alert ครั้งแรกที่เห็น BSSID ใหม่, alert เมื่อ clone BSSID</td></tr>
+<tr><td>AT-6</td><td>ARP spoofing</td><td><code>arpspoof</code> บน open test AP ที่แยกจากเครือข่ายองค์กร ให้ client ทดสอบเป็นเป้า</td><td>B <code>arp_ip_mac_flips_10s</code>, <code>arp_ips_per_mac_60s</code></td><td>alert ภายใน ≤10 วินาที</td></tr>
+<tr><td>AT-7</td><td>Beacon flood / RTS-CTS flood</td><td>mdk4 beacon flood (SSID สุ่มจำนวนมาก) ระยะสั้น · RTS flood จาก adapter ที่ inject ได้</td><td>B <code>beacon</code>, <code>n_ssid</code>, <code>n_bssid</code>, <code>rts</code>/<code>cts</code> · A ถ้าผสมกันแปลกๆ</td><td>alert ภายใน ≤10 วินาที</td></tr>
+</table></div>
+
+<h3>หมายเหตุสำคัญ</h3>
+<ul>
+<li><b>Evil twin (AT-5):</b> ระบบถือว่า SSID หนึ่ง "ได้รับการป้องกัน" เมื่อเห็นใน ≥90% ของ chunk ทั้งหมดตั้งแต่เริ่มเก็บ (ตอนนี้ 10,138 chunk) SSID ทดสอบที่ตั้งใหม่จะต้องเปิดไว้ราว 1 ปีถึงจะได้รับการป้องกัน ส่วนการ clone SSID จริงขององค์กรก็ทำไม่ได้ เพราะเครื่องผู้ใช้อาจหลงไปเชื่อมต่อ ทางที่ทำได้คือ (1) ทดสอบแบบ offline (หัวข้อ 6) หรือ (2) เพิ่มรายชื่อ SSID ที่ป้องกันแบบตั้งเองในโค้ดก่อนทดสอบ <span class="pill mid">ต้องแก้โค้ด</span> ข้อนี้เป็นจุดอ่อนของการออกแบบด้วย เพราะ SSID จริงที่องค์กรเพิ่มทีหลังก็จะไม่ได้รับการป้องกันเหมือนกัน</li>
+<li><b>PMF (802.11w):</b> ถ้า AP ทดสอบเปิด PMF, client จะไม่หลุดเพราะ deauth ปลอม แต่ sensor ยังเห็น frame อยู่ ระบบควรเด้งเหมือนเดิม ลองทั้งเปิดและปิด PMF</li>
+<li><b>Krack / Kr00k:</b> ไม่มีกฎ B ตรงๆ และต้องใช้ client ที่มีช่องโหว่จริง ถ้าจะทดสอบให้ใช้ capture จาก dataset (AWID3) แบบ offline</li>
+</ul>
+
+<h2>5. ส่วนที่ 2: ปัญหา performance 5 ประเภท</h2>
+<p>ปัญหาพวกนี้ไม่มีผู้โจมตี ต้อง<b>สร้างสภาพแวดล้อม</b>ขึ้นมา และวัดผลจริงจากฝั่ง client (iperf3, ping) ด้วย เป็น ground truth ว่ามีปัญหาจริงไหม</p>
+<div class="tbl"><table>
+<tr><th>ID</th><th>ปัญหา</th><th>วิธีสร้างในแลบ</th><th>Ground truth ที่วัด</th><th>ผลที่คาด (จากการจำลอง)</th></tr>
+<tr><td>PF-1</td><td>Channel congestion</td><td>client 3–5 เครื่องรัน <code>iperf3</code> พร้อมกัน + เปิด AP ทดสอบเพิ่มในช่อง 100 · 3 ระดับ: 2, 4, 5 เครื่อง</td><td>throughput ต่อเครื่องลดลง, ping &gt; 50 ms</td><td>A เด้งเฉพาะระดับหนัก · B เด้งเป็น "RTS/CTS flood (jamming)" และ "Traffic volume spike" <span class="pill warn">ติดป้ายว่าเป็นการโจมตี</span></td></tr>
+<tr><td>PF-2</td><td>Hidden node</td><td>client 2 เครื่องอยู่คนละฝั่งของ AP มีกำแพงกั้นจนได้ยินกันไม่ชัด ทั้งคู่ upload ด้วย <code>iperf3 -R</code> ทดสอบทั้งเปิดและปิด RTS/CTS</td><td>retry สูง, throughput รวมต่ำกว่ารันทีละเครื่องมาก</td><td>A แทบไม่เด้ง · B เด้ง <code>rts</code>/<code>cts</code> ระดับกลางขึ้นไป <span class="pill warn">ติดป้ายว่าเป็นการโจมตี</span></td></tr>
+<tr><td>PF-3</td><td>Sticky client</td><td>client เชื่อมต่อใกล้ AP-1 แล้วเดินไปยืนข้าง AP-2 (SSID เดียวกัน) ปิด/ลด roaming aggressiveness ที่ client</td><td>RSSI ของ client ต่ำต่อเนื่องทั้งที่ AP-2 แรงกว่า</td><td><span class="pill warn">A และ B ไม่เด้ง</span> feature ไม่มีมุมมองราย client</td></tr>
+<tr><td>PF-4</td><td>Roaming delay</td><td>AP 2 ตัว SSID เดียวกัน ช่อง 100 ทั้งคู่ client เดินไปมา ลองทั้ง WPA2-PSK และ 802.1X (EAP ช้ากว่า)</td><td>เวลาตั้งแต่ reassoc ถึง EAPOL ครบ / data frame แรก (ดูจาก raw capture)</td><td><span class="pill warn">ไม่เด้ง</span> ระบบไม่นับ reassociation (subtype 2) และไม่มี feature วัดเวลา roaming</td></tr>
+<tr><td>PF-5</td><td>Load imbalance</td><td>AP 2 ตัว ให้ client 4–5 เครื่องเกาะ AP-1 ทั้งหมด AP-2 ว่าง รัน iperf3</td><td>จำนวน client และ airtime ต่อ AP ต่างกันมาก</td><td><span class="pill warn">ไม่เด้ง</span> ผลรวมทั้งช่องเท่าเดิม feature มองไม่เห็นว่าโหลดเอียง</td></tr>
+</table></div>
+<div class="note">Non-802.11 interference เช่นเตาไมโครเวฟ รบกวนเฉพาะ 2.4 GHz แต่ sensor ฟังช่อง 100 (5 GHz) ถ้าจะทดสอบต้องย้าย sensor และ AP ไปช่อง 2.4 GHz ชั่วคราว หรือใช้อุปกรณ์ 5.8 GHz (เช่น กล้องไร้สายแบบ analog)</div>
+
+<h2>6. ส่วนที่ 3: ทดสอบแบบ offline (ไม่ต้องยิงจริง)</h2>
+<ul>
+<li><b>ทำไม:</b> ทดสอบซ้ำได้ผลเท่าเดิมทุกครั้ง ไม่รบกวนคลื่น และทดสอบสิ่งที่ยิงจริงไม่ได้ (evil twin ใส่ SSID ที่ป้องกัน, Krack/Kr00k จาก AWID3)</li>
+<li><b>ข้อควรระวัง:</b> โหมด replay ในแอพ (<code>/api/monitor/start</code> ใส่ <code>replay</code>) จะหยุดการฟังจริงไว้ระหว่าง replay และเขียน feature กับ alert ลงไฟล์ของระบบจริง ไม่ควรใช้บน sensor ที่ใช้งานอยู่</li>
+<li><b>วิธีที่แนะนำ:</b> สคริปต์ offline อ่าน capture CSV → คำนวณ feature ด้วย <code>analysis.features.windows()</code> → ให้คะแนนด้วยโมเดล A ที่เทรนจาก baseline ล่าสุด + กฎ B เหมือน <code>analysis/perf_anomaly_test.py</code> <span class="pill mid">ยังต้องเขียนเพิ่ม: แปลง pcap เป็น CSV ด้วย <code>capture.extract_fields</code> ยังไม่มี CLI</span></li>
+<li><b>ชุดทดสอบที่มี:</b> <code>test_vectors/p7_da_msgnr_test.pcap</code> (ตรวจการ parse EAPOL msgnr), capture จากการทดสอบในแลบ (เก็บไว้ใช้ซ้ำ), AWID3</li>
+</ul>
+
+<h2>7. ตารางบันทึกผล</h2>
+<div class="tbl"><table>
+<tr><th>ID</th><th>ระดับ</th><th>เริ่ม–จบ</th><th>Ground truth</th><th>A เด้ง? (peak score)</th><th>B เด้ง? (กฎ)</th><th>ป้ายที่ระบบให้</th><th>เวลาถึง alert แรก</th><th>ผ่าน?</th></tr>
+<tr><td>AT-1</td><td>เบา</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td></tr>
+<tr><td>AT-1</td><td>กลาง</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td></tr>
+<tr><td>AT-1</td><td>หนัก</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td></tr>
+<tr><td>…</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>PF-5</td><td>หนัก</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td><td class="blank">—</td></tr>
+</table></div>
+
+<h2>8. ตัวชี้วัดสรุป</h2>
+<ul>
+<li><b>Detection rate ต่อประเภท:</b> จำนวนครั้งที่เด้ง / จำนวนครั้งที่ทดสอบ แยก A, B, A หรือ B</li>
+<li><b>Time to detect:</b> จากเวลาเริ่มยิงถึง alert แรก (เป้า ≤10 วินาที สำหรับ flood)</li>
+<li><b>ป้ายถูกไหม:</b> ระบบบอกประเภทถูกหรือเปล่า โดยเฉพาะปัญหา performance ที่อาจถูกติดป้ายว่าเป็นการโจมตี</li>
+<li><b>False alarm:</b> alert ในช่วง baseline 10 นาทีก่อนแต่ละการทดสอบ</li>
+<li><b>Score ของ A:</b> peak score เทียบกับ threshold (ตอนนี้ ~4.9) ว่าห่างแค่ไหน</li>
+</ul>
+</main>
+</body>
+</html>

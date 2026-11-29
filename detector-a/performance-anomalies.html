@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A vs performance anomalies</title>
+<style>
+:root{--bg:#faf9f5;--card:#fff;--text:#1f1e1b;--muted:#5f5e5a;--line:#d3d1c7;--accent:#534ab7;--code:#f1efe8;
+--ok:#0f6e56;--ok-f:#e1f5ee;--warn:#993c1d;--warn-f:#faece7;--mid:#854f0b;--mid-f:#faeeda;--h1:#e1f5ee;--h2:#9fe1cb;--h3:#1d9e75}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1b19;--card:#262522;--text:#ecebe6;--muted:#b4b2a9;--line:#444441;--accent:#afa9ec;--code:#2c2c2a;
+--ok:#5dcaa5;--ok-f:#04342c;--warn:#f0997b;--warn-f:#4a1b0c;--mid:#fac775;--mid-f:#412402;--h1:#04342c;--h2:#0f6e56;--h3:#1d9e75}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans Thai","Sarabun","Leelawadee UI",system-ui,sans-serif;line-height:1.75;font-size:16px}
+main{max-width:900px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:28px;font-weight:600;margin:0 0 4px}
+h2{font-size:21px;font-weight:600;margin:44px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17px;font-weight:600;margin:24px 0 6px}
+.sub{color:var(--muted);margin:0 0 24px}
+a{color:var(--accent)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px}
+.verdict{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--mid);border-radius:12px;padding:14px 18px;margin:18px 0}
+.verdict b{font-size:17px}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.h0{color:var(--muted)}
+td.h1{background:var(--h1)} td.h2{background:var(--h2)} td.h3{background:var(--h3);color:#fff;font-weight:600}
+.tbl{overflow-x:auto}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-f)}
+.pill.mid{color:var(--mid);background:var(--mid-f)}
+.pill.warn{color:var(--warn);background:var(--warn-f)}
+.note{border-left:3px solid var(--accent);padding:4px 14px;margin:14px 0;color:var(--muted)}
+ol li,ul li{margin:5px 0}
+.legend{font-size:13px;color:var(--muted);margin:6px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>ตัวตรวจ A จับปัญหา performance ของ Wi-Fi ได้ไหม</h1>
+<p class="sub">ทดสอบกับข้อมูลจริงจาก sensor และการจำลองปัญหา 7 แบบ 3 ระดับความรุนแรง · 29 พ.ย. 2026 · <a href="../index.html">กลับหน้ารวมเอกสาร</a></p>
+
+<div class="verdict"><b>คำตอบ: ส่วนใหญ่จับไม่ได้</b><br>
+A จับได้แค่ <b>channel congestion ระดับหนัก</b> (ทุก episode ที่ threshold จริง) congestion ระดับกลางจับได้บางส่วน (22.5% ของ episode) hidden node ระดับหนักแทบไม่จับ (5%) ส่วน interference, low SNR, sticky client, roaming delay, load imbalance <b>จับไม่ได้เลย</b> สาเหตุหลักคือ feature ของ A เป็น<b>ค่ารวมของทั้งช่องต่อวินาที</b> ไม่มีมุมมองราย client หรือราย AP ส่วน B เด้งกับ congestion และ hidden node ได้ แต่<b>ติดป้ายว่าเป็นการโจมตี</b> (RTS/CTS flood, traffic spike)</div>
+
+<h2>1. ปัญหา performance คืออะไร</h2>
+<p>Performance anomaly คือช่วงที่ Wi-Fi ทำงานแย่กว่าปกติ<b>โดยไม่มีใครโจมตี</b> เช่น ช้า หน่วง หลุด หรือเชื่อมต่อนาน สาเหตุมาจากคลื่น อุปกรณ์ การตั้งค่า หรือจำนวนผู้ใช้ งานวิจัยเรียกกลุ่มนี้ว่า <i>WLAN pathologies</i></p>
+<div class="note">เรื่องคำศัพท์: ในวงการ 802.11 คำว่า "performance anomaly" แบบเจาะจงหมายถึงปรากฏการณ์ที่ client ช้าเครื่องเดียวดึง throughput ของทุกเครื่องใน AP เดียวกันลงมา (M. Heusse, F. Rousseau, G. Berger-Sabbatel, A. Duda, "Performance anomaly of 802.11b," IEEE INFOCOM 2003) ในเล่มจึงควรเรียกหมวดใหญ่ว่า "Wi-Fi performance anomalies" หรือ "WLAN pathologies" แล้วให้ rate anomaly เป็นประเภทย่อย</div>
+
+<h2>2. A มองเห็นอะไร และแต่ละปัญหาต้องการเห็นอะไร</h2>
+<p>A ใช้ feature 36 ตัว <b>ทุกตัวเป็นค่ารวมของทั้งช่องในหนึ่งวินาที</b> เช่น จำนวน frame, ctrl, RTS/CTS, สัดส่วน retry, ค่าเฉลี่ยและ SD ของสัญญาณ, จำนวน BSSID และเครื่องส่ง</p>
+<div class="tbl"><table>
+<tr><th>ปัญหา</th><th>สิ่งที่ต้องเห็นถึงจะรู้</th><th>A มี feature ไหม</th></tr>
+<tr><td>★ Channel congestion</td><td>BSSID/เครื่องในช่องเยอะ, airtime สูง</td><td><span class="pill mid">บางส่วน</span> <code>n_bssid</code>, <code>n_sa</code>, <code>frames</code>, <code>ctrl</code>, <code>retry_ratio</code> · ไม่มี airtime / channel utilization</td></tr>
+<tr><td>★ Hidden node</td><td>retry สูงเฉพาะบาง client, RTS/CTS ผิดปกติ</td><td><span class="pill mid">บางส่วน</span> <code>retry_ratio</code>, <code>rts</code>, <code>cts</code> แบบรวม · ไม่มี retry ราย client</td></tr>
+<tr><td>★ Sticky client</td><td>RSSI ของ client หนึ่งต่ำต่อเนื่องทั้งที่มี AP SSID เดียวกันที่แรงกว่า</td><td><span class="pill warn">ไม่มี</span> มีแค่ <code>signal_mean</code>/<code>signal_std</code> ของทั้งช่อง</td></tr>
+<tr><td>★ Roaming delay</td><td>เวลาจาก reassociation ถึง EAPOL ครบ / data frame แรก</td><td><span class="pill warn">ไม่มี</span> <code>assoc_req</code> นับเฉพาะ subtype 0 ไม่นับ reassociation (subtype 2) และไม่มี feature เวลา</td></tr>
+<tr><td>★ Load imbalance</td><td>จำนวน client และ airtime ต่อ BSSID</td><td><span class="pill warn">ไม่มี</span> ผลรวมทั้งช่องไม่เปลี่ยนเมื่อโหลดเอียงไปที่ AP เดียว</td></tr>
+<tr><td>Non-802.11 interference</td><td>retry สูงทั้งที่ RSSI ดีและคนใช้น้อย</td><td><span class="pill mid">บางส่วน</span> <code>retry_ratio</code> · ตัวสัญญาณรบกวนเองมองไม่เห็นถ้าไม่มี spectrum analyzer</td></tr>
+<tr><td>Low SNR / coverage hole</td><td>RSSI ต่ำ, PHY rate ต่ำ, retry สูง ราย client</td><td><span class="pill mid">บางส่วน</span> สัญญาณและ retry แบบรวม · ไม่มี PHY rate</td></tr>
+</table></div>
+<p>ข้อมูล raw ที่ sensor เก็บไว้<b>มี field พอ</b>ให้คำนวณสิ่งที่ขาดได้ เช่น <code>radiotap.datarate</code> (PHY rate), <code>wlan_radio.duration</code> (airtime ต่อ frame), <code>wlan.ta</code>/<code>wlan.bssid</code> (แยกราย client/AP), <code>wlan.fc.subtype</code> 2–3 (reassociation), <code>eapol.keydes.msgnr</code> (4-way handshake) แต่ยังไม่มีใครเอามาทำเป็น feature</p>
+
+<h2>3. ทดสอบที่ 1: ข้อมูลจริง 28 วัน</h2>
+<p>ดูวินาทีที่แต่ละ feature สูงที่สุด (top 0.1% และ 1%) จากข้อมูลจริง 1,960,126 วินาที ว่า A กับ B เคย flag ไว้กี่เปอร์เซ็นต์ (ใช้ผลจากโมเดลที่รันอยู่ ณ ตอนนั้น)</p>
+<div class="tbl"><table>
+<tr><th>Feature</th><th class="n">ค่าปกติ (p50)</th><th class="n">top 0.1% เริ่มที่</th><th class="n">A flag (top 0.1%)</th><th class="n">A flag (top 1%)</th><th class="n">B flag (top 1%)</th></tr>
+<tr><td><code>retry_ratio</code></td><td class="n">0.00</td><td class="n">0.71</td><td class="n">19.9%</td><td class="n">17.2%</td><td class="n">0.3%</td></tr>
+<tr><td><code>frames</code> /วินาที</td><td class="n">96</td><td class="n">274</td><td class="n">2.1%</td><td class="n">1.1%</td><td class="n">0.2%</td></tr>
+<tr><td><code>ctrl</code> /วินาที</td><td class="n">33</td><td class="n">265</td><td class="n">0.2%</td><td class="n">0.1%</td><td class="n">0.1%</td></tr>
+<tr><td><code>rts</code> /วินาที</td><td class="n">10</td><td class="n">125</td><td class="n">0.6%</td><td class="n">0.8%</td><td class="n">0.1%</td></tr>
+<tr><td><code>cts</code> /วินาที</td><td class="n">7</td><td class="n">109</td><td class="n">0.1%</td><td class="n">0.0%</td><td class="n">0.1%</td></tr>
+<tr><td><code>n_bssid</code></td><td class="n">14</td><td class="n">31</td><td class="n">0.6%</td><td class="n">0.8%</td><td class="n">0.1%</td></tr>
+<tr><td><code>signal_mean</code> (ต่ำสุด)</td><td class="n">−64.8 dBm</td><td class="n">—</td><td class="n">0.4%</td><td class="n">2.9%</td><td class="n">0.2%</td></tr>
+<tr><td>frames และ retry อยู่ top 1% พร้อมกัน (228 วินาที)</td><td class="n">—</td><td class="n">—</td><td class="n" colspan="2">18.9%</td><td class="n">0.0%</td></tr>
+</table></div>
+<p>อ่านว่า: ช่วงที่ช่องหนาแน่นที่สุดของเดือน (frame, ctrl, RTS/CTS, BSSID สูงสุด) A แทบไม่ flag (0.1–2%) เพราะความหนาแน่นระดับนี้<b>เกิดขึ้นเป็นประจำ</b> A เลยเรียนรู้ว่าเป็นเรื่องปกติ ส่วนช่วง retry สูงสุด A flag ราว 1 ใน 5 ข้อจำกัด: ไม่รู้ว่าช่วงไหนผู้ใช้เจอปัญหาจริง (ไม่มี ground truth)</p>
+
+<h2>4. ทดสอบที่ 2: จำลองปัญหาใส่ทราฟฟิกปกติ</h2>
+<h3>วิธีทดสอบ</h3>
+<ol>
+<li>เทรน A ใหม่แบบเดียวกับ sensor จากข้อมูล 10 วันล่าสุด (เทรน 75%, calibrate threshold บน 25% ล่าสุด ได้ 3.77)</li>
+<li>สุ่ม <b>40 ช่วง ช่วงละ 5 นาที</b> (300 วินาทีติดกัน) จากช่วง calibrate ที่ไม่มีอะไรถูก flag เลย</li>
+<li>แก้ค่า feature ของทุกวินาทีในช่วงนั้นตามลักษณะของปัญหาแต่ละแบบ 3 ระดับ (ตารางล่าง) เวลา retry เพิ่ม จะเพิ่ม <code>frames</code>/<code>data</code> ให้เท่ากับ frame ที่ต้องส่งซ้ำด้วย</li>
+<li>ให้คะแนนด้วย A ทั้งที่ threshold ของโมเดลทดสอบ และ <b>threshold จริงบน sensor (4.9)</b> และเช็คกฎ B ทุกวินาที (ไม่นับ <code>new_bssid_known_ssid</code> ซึ่งในระบบจริงแจ้งครั้งเดียวต่อ BSSID)</li>
+<li>นับ % ของวินาทีที่ถูก flag และ % ของ <b>episode</b> (ช่วง 5 นาที) ที่มี alert อย่างน้อย 1 ครั้ง / อย่างน้อย 3 ครั้ง</li>
+</ol>
+<div class="tbl"><table>
+<tr><th>ปัญหาที่จำลอง</th><th>ระดับ 1 / 2 / 3</th></tr>
+<tr><td>Channel congestion</td><td>BSSID +5/+10/+20, เครื่องส่ง +10/+25/+50, frame ทุกชนิด ×1.5/×2.5/×4, retry ≥ 0.10/0.25/0.40</td></tr>
+<tr><td>Hidden node</td><td>retry ≥ 0.15/0.30/0.50, RTS ×2/×4/×8, CTS ×1.5/×2/×3</td></tr>
+<tr><td>Non-802.11 interference</td><td>retry ≥ 0.15/0.30/0.50 (frame ส่งซ้ำเพิ่มตาม)</td></tr>
+<tr><td>Low SNR / coverage hole</td><td>signal_mean −3/−6/−10 dB, signal_std +3/+6/+10, retry ≥ 0.10/0.20/0.35</td></tr>
+<tr><td>Sticky client</td><td>signal_mean −1/−2/−4 dB, signal_std +2/+4/+8, retry ≥ 0.05/0.10/0.20</td></tr>
+<tr><td>Roaming delay</td><td>auth +1/+2/+4 ทุก 30 วินาที, data ×0.9/×0.75/×0.5</td></tr>
+<tr><td>Load imbalance</td><td>ไม่เปลี่ยน feature (ผลรวมทั้งช่องเท่าเดิม)</td></tr>
+</table></div>
+
+<h3>ผล</h3>
+<div class="tbl"><table>
+<tr><th>ปัญหา</th><th>ระดับ</th><th class="n">A: วินาทีที่ flag</th><th class="n">A: episode ≥1 alert</th><th class="n">A: episode ≥3 alert</th><th class="n">B: episode ≥1 alert</th><th class="n">score A (median)</th><th>กฎ B ที่เด้ง</th></tr>
+<tr><td>ปกติ (ไม่ได้จำลอง)</td><td>—</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">0.43</td><td>—</td></tr>
+<tr><td rowspan="3">Channel congestion</td><td>1</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h1">12.5%</td><td class="n">1.06</td><td rowspan="3">frames, ctrl, cts, rts</td></tr>
+<tr><td>2</td><td class="n h1">0.26%</td><td class="n h1">22.5%</td><td class="n h1">7.5%</td><td class="n h3">97.5%</td><td class="n">2.26</td></tr>
+<tr><td>3</td><td class="n h2">19.1%</td><td class="n h3">100%</td><td class="n h3">97.5%</td><td class="n h3">100%</td><td class="n">3.25</td></tr>
+<tr><td rowspan="3">Hidden node</td><td>1</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h1">10%</td><td class="n">1.31</td><td rowspan="3">rts, cts, frames</td></tr>
+<tr><td>2</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h2">47.5%</td><td class="n">1.79</td></tr>
+<tr><td>3</td><td class="n h1">0.02%</td><td class="n h1">5%</td><td class="n h0">0%</td><td class="n h3">100%</td><td class="n">2.27</td></tr>
+<tr><td rowspan="3">Non-802.11 interference</td><td>1</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">1.31</td><td rowspan="3">frames (ระดับ 3)</td></tr>
+<tr><td>2</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">1.79</td></tr>
+<tr><td>3</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h2">37.5%</td><td class="n">2.27</td></tr>
+<tr><td rowspan="3">Low SNR / coverage hole</td><td>1</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">1.06</td><td rowspan="3">—</td></tr>
+<tr><td>2</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">1.50</td></tr>
+<tr><td>3</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">1.90</td></tr>
+<tr><td rowspan="3">Sticky client</td><td>1</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">0.78</td><td rowspan="3">—</td></tr>
+<tr><td>2</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">1.06</td></tr>
+<tr><td>3</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">1.50</td></tr>
+<tr><td rowspan="3">Roaming delay</td><td>1</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">0.43</td><td rowspan="3">—</td></tr>
+<tr><td>2</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">0.43</td></tr>
+<tr><td>3</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">0.45</td></tr>
+<tr><td>Load imbalance</td><td>—</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n h0">0%</td><td class="n">0.43</td><td>—</td></tr>
+</table></div>
+<p class="legend">คอลัมน์ A ใช้ threshold จริงบน sensor (4.9) · ถ้าใช้ threshold ของโมเดลทดสอบ (3.77) congestion ระดับ 2 จะเด้ง 60% ของ episode และ hidden node ระดับ 3 จะเด้ง 20% ส่วนแบบอื่นยังเป็น 0% เหมือนเดิม · ทดสอบซ้ำ 3 รอบ (threshold 3.77–4.05) ได้ภาพเดียวกัน</p>
+
+<h3>อ่านผล</h3>
+<ul>
+<li><b>score ของ A ขึ้นตามความรุนแรงจริง</b> (เช่น interference 1.31 → 1.79 → 2.27) แต่ยังต่ำกว่า threshold 4.9 มาก threshold ถูกตั้งให้ false alarm ≤ 1 ครั้ง/ชม. จึงเด้งเฉพาะสิ่งที่แปลกกว่าทุกอย่างที่เคยเห็นใน 28 วัน</li>
+<li><b>retry สูงอย่างเดียวไม่พอ</b>: ข้อมูลจริงมีวินาทีที่ retry 0.7–1.0 อยู่แล้ว (top 0.1%) A เลยเรียนรู้ว่าระดับนี้เกิดขึ้นได้ตามปกติ</li>
+<li><b>Sticky client, roaming delay, load imbalance มองไม่เห็นจากโครงสร้าง</b> ไม่ใช่เพราะโมเดลอ่อน แต่ feature ไม่มีข้อมูลราย client หรือราย AP</li>
+</ul>
+
+<h2>5. สิ่งที่เจอระหว่างทดสอบ</h2>
+<ol>
+<li><b>กฎ B "Interference / jamming" ไม่มีวันเด้ง:</b> เกณฑ์ของ <code>retry_ratio</code> = ค่าสูงสุดใน baseline × 1.2 = <b>1.2</b> แต่ retry_ratio เป็นสัดส่วน สูงสุดได้แค่ 1.0 <span class="pill warn">bug</span> ควรใช้ percentile หรือกำหนดเพดาน (เช่น 0.6 ต่อเนื่อง ≥10 วินาที) แทน</li>
+<li><b>B ติดป้ายปัญหา performance ว่าเป็นการโจมตี:</b> congestion กับ hidden node ทำให้ B เด้งเป็น "RTS flood (jamming)", "CTS flood", "Traffic volume spike (flood)" ด้วย feature ชุดนี้ ระบบแยกไม่ออกว่าช่องแน่นเพราะคนใช้เยอะหรือเพราะถูก flood</li>
+<li><b>ไม่ได้นับ reassociation:</b> <code>assoc_req</code> นับเฉพาะ subtype 0 roaming จริงใช้ reassociation (subtype 2) ซึ่งไม่ถูกนับเลย reassociation flood ก็จะไม่ถูกจับด้วย</li>
+</ol>
+
+<h2>6. ถ้าจะให้ระบบจับปัญหา performance ได้</h2>
+<p>ไม่ควรยัดเข้า A ตรงๆ เพราะ A ถูกออกแบบให้หา "สิ่งที่ไม่เคยเห็น" และ threshold ตั้งให้เงียบ ปัญหา performance หลายแบบเกิดเป็นประจำ (เช่นช่วงคนเยอะ) แต่ยังเป็นปัญหาของผู้ใช้อยู่ ควรมี<b>ตัวตรวจ performance แยก</b> ที่ใช้ feature ราย client / ราย AP ซึ่งคำนวณได้จาก raw ที่เก็บอยู่แล้ว:</p>
+<div class="tbl"><table>
+<tr><th>Feature ใหม่</th><th>จาก field</th><th>ใช้จับ</th></tr>
+<tr><td>Airtime / channel utilization ต่อวินาที</td><td><code>wlan_radio.duration</code></td><td>congestion, rate anomaly</td></tr>
+<tr><td>Airtime และ PHY rate ราย client</td><td><code>wlan.ta</code> + <code>wlan_radio.duration</code> + <code>radiotap.datarate</code></td><td>rate anomaly, low SNR, flow starvation</td></tr>
+<tr><td>Retry ratio ราย client</td><td><code>wlan.ta</code> + <code>wlan.fc.retry</code></td><td>hidden node, low SNR</td></tr>
+<tr><td>RSSI ราย client เทียบกับ AP อื่นที่ SSID เดียวกัน</td><td><code>wlan.ta</code>, <code>wlan.bssid</code>, <code>wlan_radio.signal_dbm</code></td><td>sticky client</td></tr>
+<tr><td>เวลาจาก reassoc ถึง EAPOL msg 4 / data frame แรก</td><td><code>wlan.fc.subtype</code> 2–3, <code>eapol.keydes.msgnr</code></td><td>roaming delay, slow connect</td></tr>
+<tr><td>จำนวน client และ airtime ราย BSSID</td><td><code>wlan.bssid</code>, <code>wlan.ta</code></td><td>load imbalance</td></tr>
+</table></div>
+<p>เกณฑ์ของตัวตรวจ performance ควรเป็นเกณฑ์เชิงคุณภาพบริการ (เช่น retry ราย client &gt; 30% นาน ≥30 วินาที, roaming &gt; 1 วินาที) มากกว่า "แปลกกว่าที่เคยเห็น" และแยกป้าย "ปัญหา performance" ออกจาก "การโจมตี"</p>
+
+<h2>7. ข้อจำกัดของการทดสอบนี้</h2>
+<ul>
+<li>เป็นการจำลองที่<b>ระดับ feature</b> ตามสมมติฐานว่าแต่ละปัญหาเปลี่ยน feature อย่างไร ปัญหาจริงอาจกระทบหลาย feature พร้อมกันมากหรือน้อยกว่านี้ ต้องยืนยันด้วยการทดสอบในแลบ (ดู <a href="../edge/test-plan.html">test plan</a> ส่วน PF-1 ถึง PF-5)</li>
+<li>ทดสอบที่ 1 ไม่มี ground truth ว่าช่วงไหนผู้ใช้เจอปัญหาจริง</li>
+<li>Threshold ของ A ขยับทุกชั่วโมงตามข้อมูล (ช่วงนี้ 4.45–5.63)</li>
+</ul>
+<p class="legend">สคริปต์และผล: <code>mo_app/analysis/perf_anomaly_real.py</code>, <code>mo_app/analysis/perf_anomaly_test.py</code>, <code>mo_app/analysis/reports/perf_anomaly_results.json</code> (repo backend, commit <code>14742bd</code>)</p>
+</main>
+</body>
+</html>

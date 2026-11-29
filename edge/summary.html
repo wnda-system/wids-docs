@@ -41,10 +41,10 @@ ol li,ul li{margin:5px 0}
 <body>
 <main>
 <h1>สรุปภาพรวม Edge sensor</h1>
-<p class="sub">สถานะการตรวจจับ, performance และสิ่งที่ต้องทำต่อ · ข้อมูล ณ 29 พ.ย. 2026 04:10 · <a href="../index.html">กลับหน้ารวมเอกสาร</a></p>
+<p class="sub">สถานะการตรวจจับ, performance และสิ่งที่ต้องทำต่อ · ข้อมูล ณ 29 พ.ย. 2026 (อัปเดต 15:15) · <a href="../index.html">กลับหน้ารวมเอกสาร</a></p>
 
 <div class="verdict"><b>สรุป: Edge พร้อมใช้งานด้วยตัวตรวจ A + B</b><br>
-เครื่องรับโหลดได้สบาย รัน LightGBM แบบ shadow เพิ่มได้ ข้อเสี่ยงเดียวตอนนี้คือ RAM ของ app โตเร็ว แก้แล้วใน <code>9d742c0</code> แต่ต้อง restart service อีกรอบให้โค้ดมีผล แล้วดูต่อ 1–2 วัน</div>
+เครื่องรับโหลดได้สบาย รัน LightGBM แบบ shadow เพิ่มได้ ปัญหา RAM โตแก้ครบแล้ว (คงที่ ~2.1 GB ตั้งแต่ 15:01) และแก้ bug ที่ทำให้ A เงียบไปเองเป็นช่วงๆ แล้ว ที่ยังต้องดูคือ RAM ระยะยาว 1–2 วัน และการทดสอบการโจมตีจริง</div>
 
 <div class="tiles">
   <div class="tile"><div class="k">Brain Power ของ A</div><div class="v">98.5</div><div class="d">trusted · coverage 100, stability 96.8</div></div>
@@ -68,12 +68,15 @@ ol li,ul li{margin:5px 0}
 <li><b>LightGBM:</b> 16 chunk, 10,890 window, ทายว่า Evil_Twin 7,125 · Normal 2,428 · RogueAP 1,335 · Krack 2 คิดเป็นไม่ใช่ Normal 78% ทั้งที่เป็นทราฟฟิกปกติ แปลว่าโมเดลที่เทรนจาก AWID3 ยังใช้กับเครือข่ายเราไม่ได้ ต้องเทรนเพิ่มด้วยข้อมูลจาก sensor ก่อน</li>
 </ul>
 
+<h3>Bug ที่แก้แล้ว: A เงียบไปเองเป็นช่วงๆ</h3>
+<p>รอบเทรน 29 พ.ย. 14:41 ได้ threshold <b>7.00</b> ซึ่งเป็นคะแนนสูงสุดที่ A ให้ได้ A เลย alert ไม่ได้เลยทั้งชั่วโมง ทั้งที่หน้าเว็บยังขึ้นว่า trusted และ "calibrated ≤ 1 alarm/h" สาเหตุคือวินาทีที่แปลกเกินกว่าทุกแถวใน reference 300k แถวถูกให้คะแนน 7.00 เท่ากันหมด ทำให้ไม่มีคะแนนในช่วง 5.5–7 ถ้า calibration หา threshold ที่ ≤ 1 alarm/h ไม่ได้ก่อนช่องว่างนี้ ก็จะกระโดดไป 7.00 ข้อมูลชุดเดียวกันเทรนใหม่ได้ 5.63 แปลว่าเป็นเรื่องเสี่ยงที่เกิดได้ทุกชั่วโมง <b>แก้</b> (<code>c589456</code>): ให้คะแนนส่วนที่เกิน reference เรียงตามว่าเกินไปมากแค่ไหน และให้สถานะบอกตรงๆ เมื่อหา threshold ไม่ได้ หลังแก้ได้ threshold 5.05 / 5.05 / 4.91 จาก 3 seed (live 5.05) alert ที่ threshold ต่ำกว่า ~5.5 เหมือนเดิมทุกวินาที</p>
+
 <h2>2. Performance</h2>
 <div class="tbl"><table>
 <tr><th>ทรัพยากร</th><th class="n">ค่า</th><th>สถานะ</th></tr>
 <tr><td>CPU</td><td class="n">load 0.7–0.9 · app 43% ของ 1 core</td><td><span class="pill ok">เหลือเกิน 1 core</span> ช่วงหนักสุดคือรอบเทรนรายชั่วโมง (~2 นาที, load ~1.9)</td></tr>
 <tr><td>LightGBM</td><td class="n">4–9 s ต่อ chunk · 143–264 MB</td><td><span class="pill ok">ปกติ</span> ไม่มีคิวค้าง, ไม่มี fail</td></tr>
-<tr><td>RAM ของ app</td><td class="n">2.0 GB → 4.4 GB ใน 21 นาที</td><td><span class="pill warn">ต้อง restart</span> ตัวการคือ snapshot ที่ copy ประวัติทั้งหมดทุก 5 วินาที แก้แล้วใน <code>9d742c0</code> แต่ยังไม่ได้รัน · RAM ว่างเหลือ 2.5 GB</td></tr>
+<tr><td>RAM ของ app</td><td class="n">~2.1 GB คงที่</td><td><span class="pill ok">แก้แล้ว</span> เดิมโตถึง 4.6–6.3 GB จาก 4 จุดที่ copy ตาราง feature ทั้งหมด (~900 MB) ซ้ำๆ แก้ใน <code>d4c7c24</code>, <code>9d742c0</code>, <code>fe707dc</code> · ดูรายละเอียดใน <a href="performance.html#ram">performance</a></td></tr>
 <tr><td>RAM ตอน start</td><td class="n">peak 5.4 GB</td><td><span class="pill mid">ใกล้เพดาน</span> โตตามขนาด features.csv</td></tr>
 <tr><td>Disk</td><td class="n">49 / 114 GB · raw ~515 MB/วัน</td><td><span class="pill ok">พอ</span> raw มีเพดาน 30 วัน (~15.5 GB)</td></tr>
 <tr><td>อุณหภูมิ</td><td class="n">68–71 °C</td><td><span class="pill ok">ปกติ</span></td></tr>
@@ -81,10 +84,13 @@ ol li,ul li{margin:5px 0}
 <p>รายละเอียดการวัด, งานแต่ละส่วนกินเท่าไร และการไล่หาสาเหตุ RAM: <a href="performance.html">Performance ของ Edge sensor</a></p>
 
 <h2>3. สิ่งที่ต้องทำต่อ</h2>
+<p class="sub" style="margin:4px 0 8px">ขั้นตอนทดสอบอยู่ใน <a href="test-plan.html">test plan</a> · ผลทดสอบว่า A จับปัญหา performance ได้ไหมอยู่ใน <a href="../detector-a/performance-anomalies.html">หน้านี้</a></p>
 <ol>
-<li><b>Restart <code>wifi-capture.service</code></b> ให้ <code>9d742c0</code> มีผล แล้วดู RSS ต่อ 1–2 วัน ควรอยู่ใกล้ 2 GB และไม่ไต่ขึ้น <span class="pill warn">ด่วนสุด</span></li>
+<li><b>เก็บ RSS ต่อ 1–2 วัน</b> ให้ครอบรอบเทรนหลายรอบและ cleanup 03:00 เพื่อยืนยันว่า RAM คงที่จริง</li>
 <li><b>จำกัด feature ใน RAM:</b> ตอนนี้โหลดประวัติทั้งหมด (โต ~25 MB/วัน ไม่มีเพดาน และดัน peak ตอน start) ควรเก็บแค่ช่วงที่ policy ใช้ (28 + 7 วัน) ต้องทำก่อนรันต่อเนื่องเกิน 2–3 เดือน</li>
 <li><b>ทดสอบการโจมตีจริงบน edge:</b> ที่วัดได้ตอนนี้เป็นฝั่ง false alarm บนทราฟฟิกปกติ ยังไม่มีผลล่าสุดว่า A + B จับ deauth, evil twin, ARP spoof ฯลฯ ได้กี่เปอร์เซ็นต์ (ระหว่างทดสอบให้ pause การเรียนรู้)</li>
+<li><b>แก้กฎ B "Interference / jamming":</b> เกณฑ์ของ <code>retry_ratio</code> = 1.2 แต่ค่านี้สูงสุดได้แค่ 1.0 กฎนี้เลยไม่มีวันเด้ง และนับ reassociation (subtype 2) ด้วย</li>
+<li><b>SSID ที่ป้องกันแบบตั้งเอง:</b> SSID ใหม่ต้องเห็นใน ≥ 90% ของ chunk ทั้งหมดตั้งแต่เริ่ม (ตอนนี้ ~10k chunk) ถึงจะได้รับการป้องกันจาก evil twin SSID ที่องค์กรเพิ่มทีหลังจึงแทบไม่ได้รับการป้องกัน และทดสอบ evil twin ด้วย SSID ใหม่ไม่ได้</li>
 <li><b>ตรวจ alert ARP spoofing 44 ครั้ง:</b> ดูว่าเป็น MAC ไหน ถ้าเป็นอุปกรณ์ปกติ (เช่น router ที่ตอบแทนหลาย IP) ควรปรับกฎหรือเกณฑ์</li>
 <li><b>LightGBM:</b> ยังไม่ควรเปิดแจ้งเตือน เก็บผล shadow ไว้ใช้เทรนเพิ่มหรือ fine-tune ด้วยข้อมูลจาก sensor</li>
 <li><b>Model C:</b> ถ้าจะใช้ต่อ ต้องเปิด service ฝั่ง server ส่วน edge ต่อกลับได้เองโดยไม่ต้อง restart</li>
@@ -93,8 +99,8 @@ ol li,ul li{margin:5px 0}
 <h2>4. อ้างอิง</h2>
 <ul>
 <li>โค้ด: <a href="https://github.com/wnda-system/wids-edge/tree/poc-mo">wids-edge</a> branch <code>poc-mo</code>, <code>POC_Mo/mo_app</code></li>
-<li>commit ล่าสุดใน repo backend (ยังไม่ได้ port ไป wids-edge): <code>d4c7c24</code>, <code>6ec5496</code>, <code>9d742c0</code></li>
-<li>เอกสารที่เกี่ยวข้อง: <a href="../detector-a/flow.html">Flow ข้อมูลของตัวตรวจ A</a> · <a href="../detector-a/models.html">หลักการทำงานของโมเดล</a> · <a href="performance.html">Performance ของ Edge</a></li>
+<li>commit ล่าสุด (repo backend และ port ไป wids-edge poc-mo แล้ว): <code>d4c7c24</code>, <code>6ec5496</code>, <code>9d742c0</code>, <code>14742bd</code>, <code>fe707dc</code>, <code>c589456</code></li>
+<li>เอกสารที่เกี่ยวข้อง: <a href="../detector-a/flow.html">Flow ข้อมูลของตัวตรวจ A</a> · <a href="../detector-a/models.html">หลักการทำงานของโมเดล</a> · <a href="performance.html">Performance ของ Edge</a> · <a href="test-plan.html">Test plan</a> · <a href="../detector-a/performance-anomalies.html">A กับปัญหา performance</a></li>
 </ul>
 </main>
 </body>

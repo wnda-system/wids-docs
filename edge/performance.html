@@ -50,12 +50,12 @@ ol li,ul li{margin:4px 0}
 
 <div class="tiles">
   <div class="tile"><div class="k">CPU load (2 core)</div><div class="v">0.7–0.9</div><div class="d">load average, ใช้ไม่ถึงครึ่ง</div></div>
-  <div class="tile"><div class="k">RAM ของ app</div><div class="v">2.9 GB</div><div class="d">หลัง restart · เครื่องเหลือว่าง ~4 GB</div></div>
+  <div class="tile"><div class="k">RAM ของ app</div><div class="v">2.1 GB</div><div class="d">หลังแก้ครบ คงที่ · เดิม 2.9 → 6.3 GB</div></div>
   <div class="tile"><div class="k">LightGBM ต่อ chunk 5 นาที</div><div class="v">4–9 s</div><div class="d">peak 143–264 MB, ไม่มีคิวค้าง</div></div>
   <div class="tile"><div class="k">Disk</div><div class="v">49 / 114 GB</div><div class="d">raw ~515 MB/วัน, เก็บ 30 วัน</div></div>
 </div>
 
-<div class="note">สรุป: เครื่องรับงานทั้งสามตัวพร้อมกันได้สบาย ปัญหาเดียวที่เจอคือ <b>RAM ของ app โตขึ้นเรื่อยๆ</b> (2.9 GB → 4.6 GB ใน 36 ชม.) หาสาเหตุเจอ 3 ข้อ แก้ใน commit <code>d4c7c24</code> และ <code>9d742c0</code> ตัวหลังมีผลหลัง restart ครั้งถัดไป (ดู <a href="#ram">หัวข้อ 4</a>)</div>
+<div class="note">สรุป: เครื่องรับงานทั้งสามตัวพร้อมกันได้สบาย ปัญหาที่เจอคือ <b>RAM ของ app โตขึ้นเรื่อยๆ</b> (2.9 GB → 4.6 GB ใน 36 ชม. และครั้งหนึ่งขึ้นไปถึง 6.3 GB ใน 10 ชม. จนเหลือ RAM ว่างแค่ 0.7 GB) หาสาเหตุเจอ 4 ข้อ แก้ครบแล้วและรันอยู่ตั้งแต่ 29 พ.ย. 15:01 ตอนนี้ RAM คงที่ ~2.1 GB (ดู <a href="#ram">หัวข้อ 4</a>)</div>
 
 <h2>1. เครื่องและสิ่งที่รันอยู่</h2>
 <div class="tbl"><table>
@@ -75,6 +75,7 @@ ol li,ul li{margin:4px 0}
 <tr><td>Feature รายวินาที + ให้คะแนน A + กฎ B</td><td>ทุก 5 วินาที</td><td>ดูย้อนหลัง 90 วินาที, ตัดสินวินาทีที่ผ่านไปแล้ว ≥3 วินาที</td></tr>
 <tr><td>คำนวณ coverage ของ Brain Power <span class="pill warn">bug</span></td><td>ทุก 5 วินาที</td><td class="n">0.6–1.0 s ต่อรอบ</td><td class="n">copy ~900 MB ต่อรอบ</td><td>แก้แล้วใน <code>d4c7c24</code>: คำนวณใหม่ทุก 10 นาที</td></tr>
 <tr><td>Snapshot หน้า monitor <span class="pill warn">bug</span></td><td>ทุก 5 วินาที</td><td class="n">copy ~900 MB</td><td class="n">RSS ไต่ +1.4 GB</td><td>แก้แล้วใน <code>9d742c0</code>: ตัดแค่ 600 แถวล่าสุด</td></tr>
+<tr><td>Coverage / การ์ด Training / นับ FA <span class="pill warn">bug</span></td><td>ทุก 10 นาที + ตอนเปิดหน้า Training</td><td class="n">copy ~900 MB</td><td class="n">RSS แกว่ง 2.7–4.7 GB</td><td>แก้แล้วใน <code>fe707dc</code>: อ่านแค่คอลัมน์ win (~25 MB)</td></tr>
 <tr><td>เทรน A/B ใหม่</td><td>ทุก 1 ชั่วโมง</td><td class="n">1 core ~2 นาที</td><td class="n">+0.8 GB ชั่วคราว</td><td>รันใน thread แยก, ใช้ข้อมูล 28 วันล่าสุด (~1.86M วินาทีที่สะอาด)</td></tr>
 <tr><td>LightGBM shadow</td><td>ทุก chunk 5 นาที</td><td class="n">4.0–8.8 s</td><td class="n">143–264 MB</td><td>process แยก, nice 19, 1 thread, ไม่แจ้งเตือน · มี chunk หนึ่งใช้ 46 s ตอนที่สคริปต์ทดสอบ memory (nice 19 เหมือนกัน) แย่ง CPU อยู่</td></tr>
 <tr><td>Model C client</td><td>ทุก chunk</td><td class="n">~0</td><td class="n">~0</td><td>แค่ส่งข้อมูลผ่าน network</td></tr>
@@ -102,7 +103,9 @@ ol li,ul li{margin:4px 0}
 <tr><td>Memory pressure</td><td class="n">0%</td><td><span class="pill ok">ปกติ</span></td></tr>
 <tr><td>RAM ว่าง (MemAvailable)</td><td class="n">~4.0 GB</td><td>จาก 7.7 GB</td></tr>
 <tr><td>Swap ที่ใช้</td><td class="n">251 MB</td><td>ของเก่าค้างอยู่ ไม่ได้ swap อยู่ตอนวัด</td></tr>
-<tr><td>RSS ของ app</td><td class="n">2.9 GB → 4.6 GB</td><td><span class="pill warn">โตขึ้นเรื่อยๆ</span> หลัง restart → หลังรัน 36 ชม.</td></tr>
+<tr><td>RSS ของ app (โค้ดเดิม)</td><td class="n">2.9 GB → 4.6 GB</td><td><span class="pill warn">โตขึ้นเรื่อยๆ</span> หลัง restart → หลังรัน 36 ชม.</td></tr>
+<tr><td>RSS ของ app (แก้ครบ)</td><td class="n">2.0–2.1 GB</td><td><span class="pill ok">คงที่</span> 15:03–15:15 ผ่านรอบ coverage 15:10, ไม่มี swap</td></tr>
+<tr><td>CPU ของ app ตามปริมาณทราฟฟิก</td><td class="n">43% @ ~60 fps · 64% @ 106 fps</td><td>กลางคืน (หลังแก้ <code>d4c7c24</code>) · บ่าย 15:13 (แก้ครบ) · CPU แปรตามจำนวน frame จึงเทียบก่อน/หลังตรงๆ ไม่ได้</td></tr>
 <tr><td>Peak RSS ตอน start (VmHWM)</td><td class="n">5.4 GB</td><td><span class="pill warn">สูง</span> ช่วงโหลด features.csv + เทรนครั้งแรก เหลือ RAM ว่างแค่ ~2 GB ในช่วงนั้น</td></tr>
 <tr><td>อุณหภูมิ</td><td class="n">68–71 °C</td><td>ยังไม่ถึงเกณฑ์ throttle ของ N4000 (~105 °C)</td></tr>
 <tr><td>Status API latency</td><td class="n">20–93 ms</td><td>median 23 ms</td></tr>
@@ -153,11 +156,23 @@ ol li,ul li{margin:4px 0}
 <tr><td>Peak memory ของ LightGBM ที่บันทึก</td><td class="n">5,444 MB (ผิด)</td><td class="n">143 MB</td></tr>
 </table></div>
 
+<h3>สาเหตุ 4: coverage, การ์ด Training และการนับ FA ยังรวมทั้งตารางทุก 10 นาที</h3>
+<p>หลัง restart ด้วย <code>9d742c0</code> (13:48) RAM ไม่ไต่ขึ้นไป 6 GB แล้ว แต่ยังแกว่ง 2.7–4.7 GB ทุกรอบ 10 นาที สาเหตุคือการคำนวณ coverage (ซึ่งตอนนี้รีเฟรชทุก 10 นาทีตามที่ตั้งใจ), การ์ด Training data และการนับวินาทีที่ยังไม่ได้เทรน ต่างเรียก <code>features</code> ซึ่งรวมตาราง feature ทั้งหมด (~900 MB) เป็นก้อนใหม่ ทั้งที่ใช้แค่คอลัมน์เวลา <b>แก้</b> (<code>fe707dc</code>): ต่อเฉพาะคอลัมน์ <code>win</code> (~25 MB) ได้ grid และตัวเลขเท่าเดิมทุกค่าบนข้อมูลจริง 3.1 ล้านแถว ตอนนี้ตารางเต็มถูกสร้างแค่รอบเทรนรายชั่วโมง (แล้วคืน memory ด้วย <code>malloc_trim</code>) และตอน cleanup ถ้าเปิด feature retention</p>
+
+<h3>ผลวัดหลังแก้ทีละขั้น (บน service จริง)</h3>
+<div class="tbl"><table>
+<tr><th>โค้ดที่รัน</th><th class="n">RSS หลัง start</th><th class="n">หลังจากนั้น</th></tr>
+<tr><td>เดิม</td><td class="n">2.9 GB</td><td class="n">4.6 GB ใน 36 ชม.</td></tr>
+<tr><td>+ <code>d4c7c24</code> (สาเหตุ 1–2)</td><td class="n">2.0 GB</td><td class="n">3.4 GB ใน 5 นาที → 6.3 GB ใน 10 ชม.</td></tr>
+<tr><td>+ <code>9d742c0</code> (สาเหตุ 3)</td><td class="n">2.9 GB</td><td class="n">แกว่ง 2.7–4.7 GB</td></tr>
+<tr><td>+ <code>fe707dc</code> (สาเหตุ 4)</td><td class="n">2.1 GB</td><td class="n">คงที่ ~2.2 GB (RSS + swap) 16 นาที</td></tr>
+<tr><td>+ <code>c589456</code> (แก้ threshold ของ A ไม่เกี่ยวกับ RAM)</td><td class="n">2.0 GB</td><td class="n">คงที่ 2.09–2.17 GB ถึง 15:15 ผ่านรอบ coverage, ไม่มี swap</td></tr>
+</table></div>
+
 <h3>สถานะ</h3>
 <ul>
-<li>commit ใน repo backend (branch main): <code>d4c7c24</code> (สาเหตุ 1–2), <code>9d742c0</code> (สาเหตุ 3), <code>6ec5496</code> (peak ของ LightGBM)</li>
-<li><code>d4c7c24</code> กับ <code>6ec5496</code> รันอยู่แล้วตั้งแต่ 03:48 · <code>9d742c0</code> <span class="pill warn">มีผลหลัง restart ครั้งถัดไป</span></li>
-<li>ที่คาดหลัง restart: RSS อยู่ใกล้ 2 GB แทนที่จะไต่ขึ้นไป 3+ GB และ CPU ลดลงอีก <span class="pill warn">ยังไม่ได้ยืนยัน</span> ต้องวัด RSS ต่อ 1–2 วัน</li>
+<li>แก้ครบ 4 สาเหตุ + peak memory ของ LightGBM: <code>d4c7c24</code>, <code>6ec5496</code>, <code>9d742c0</code>, <code>fe707dc</code> (repo backend) · port ไป <a href="https://github.com/wnda-system/wids-edge/tree/poc-mo">wids-edge poc-mo</a> แล้ว</li>
+<li>รันอยู่บน sensor ตั้งแต่ 29 พ.ย. 15:01 <span class="pill ok">ยืนยันเบื้องต้น</span> RAM คงที่ ~2.1 GB ช่วงแรก ยังควรเก็บ RSS ต่อ 1–2 วันให้ครอบรอบเทรนหลายรอบและ cleanup 03:00</li>
 </ul>
 
 <h2>5. การโตของข้อมูลระยะยาว</h2>
@@ -175,7 +190,7 @@ ol li,ul li{margin:4px 0}
 <ul>
 <li><b>CPU:</b> เหลือมากกว่า 1 core ช่วงที่หนักสุดคือรอบเทรนรายชั่วโมง (1 core ~2 นาที) ถ้าชนกับ LightGBM ก็ยังไม่ทำให้ capture ตกหล่น เพราะ LightGBM รัน nice 19</li>
 <li><b>RAM ตอน start:</b> peak 5.4 GB เป็นจุดที่ใกล้เพดานที่สุด และจะสูงขึ้นตาม features.csv ถ้าจะลดต้องอ่าน features.csv เฉพาะช่วงที่ policy ใช้ (ข้อเดียวกับหัวข้อ 5)</li>
-<li><b>RAM:</b> หลังแก้ใน <code>d4c7c24</code> + <code>9d742c0</code> น่าจะคงที่ใกล้ระดับหลัง restart บวกกับ feature ที่โต ~25 MB/วัน ควรแก้ข้อ feature ในหัวข้อ 5 ก่อนรันต่อเนื่องเกิน 2–3 เดือน</li>
+<li><b>RAM:</b> หลังแก้ครบ คงที่ ~2.1 GB บวกกับ feature ที่โต ~25 MB/วัน ควรแก้ข้อ feature ในหัวข้อ 5 ก่อนรันต่อเนื่องเกิน 2–3 เดือน</li>
 <li><b>Disk:</b> พอ เพดาน raw 15.5 GB และยังว่าง 60 GB</li>
 <li><b>อุณหภูมิ:</b> 68–71 °C ถ้าย้ายเครื่องไปที่ปิดหรืออากาศร้อนควรดูซ้ำ</li>
 <li><b>ถ้าจะเพิ่มโมเดลอีก:</b> ควรรันแบบเดียวกับ LightGBM คือ process แยก, nice 19, 1 thread, ทำงานต่อ chunk ไม่ใช่ทุกวินาที</li>

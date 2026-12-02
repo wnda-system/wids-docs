@@ -130,6 +130,31 @@ A จับได้แค่ <b>channel congestion ระดับหนัก<
 <li><b>Sticky client, roaming delay, load imbalance มองไม่เห็นจากโครงสร้าง</b> ไม่ใช่เพราะโมเดลอ่อน แต่ feature ไม่มีข้อมูลราย client หรือราย AP</li>
 </ul>
 
+<h3>ทดสอบเพิ่ม (2 ธ.ค.): สัญญาณอ่อน 4 แบบ และปัญหาอื่นอีก 9 แบบ</h3>
+<p>วิธีเดียวกับด้านบน: fit A/B บน 10 วันล่าสุด (threshold ของการทดสอบ 4.05) จำลองปัญหาใส่ 40 ช่วงปกติ ช่วงละ 5 นาที 3 ระดับ นับเป็น % ของช่วง (episode) ที่ถูกแจ้งอย่างน้อย 1 ครั้ง · คอลัมน์ “live” ใช้ threshold ของ sensor ตอนทดสอบ (4.41) · สคริปต์ <code>analysis/perf_anomaly_extra.py</code></p>
+<div class="tbl"><table>
+<tr><th>ปัญหา (สิ่งที่จำลอง)</th><th class="n">A ระดับ 1 / 2 / 3</th><th class="n">A live ระดับ 3</th><th>B (ระดับ 3)</th></tr>
+<tr><td><b>สัญญาณอ่อน: ระดับลดอย่างเดียว</b> (AP ลด power / sensor ถูกย้าย) · signal −5 / −10 / −20 dB</td><td class="n">0 / 0 / 0%</td><td class="n">0%</td><td>ไม่เด้ง</td></tr>
+<tr><td><b>สัญญาณอ่อน + retry</b> (coverage hole) · −5/−10/−15 dB, retry 15/30/50%</td><td class="n">0 / 0 / 0%</td><td class="n">0%</td><td>ไม่เด้ง</td></tr>
+<tr><td><b>สัญญาณอ่อน + ได้ยิน frame น้อยลง</b> (ขอบระยะ) · −5/−10/−15 dB, เหลือ 70/40/15% ของ frame</td><td class="n">0 / 0 / 0%</td><td class="n">0%</td><td>ไม่เด้ง</td></tr>
+<tr><td><b>client เครื่องเดียวสัญญาณอ่อนมาก</b> · signal_std +5/10/15, retry 10/20/35%</td><td class="n">0 / 0 / 0%</td><td class="n">0%</td><td>ไม่เด้ง</td></tr>
+<tr><td>AP ดับ (หยุดส่ง beacon) · BSSID หาย 1/3/6 ตัว</td><td class="n">0 / 0 / 0%</td><td class="n">0%</td><td>ไม่เด้ง</td></tr>
+<tr><td>ช่องว่างลง (DFS radar / ย้ายช่อง) · เหลือ 50/20/5% ของ frame</td><td class="n">0 / 0 / 0%</td><td class="n">0%</td><td>ไม่เด้ง</td></tr>
+<tr><td>Internet/backhaul ล่ม (AP ยังอยู่ data หาย) · data เหลือ 60/30/10%, ARP/DHCP เพิ่ม</td><td class="n">0 / 0 / 0%</td><td class="n">0%</td><td>ไม่เด้ง</td></tr>
+<tr><td>Probe storm (client สแกนหา AP) · probe ×2/4/8</td><td class="n">0 / 0 / 0%</td><td class="n">0%</td><td>ไม่เด้ง</td></tr>
+<tr><td>Airtime hog (client ช้า frame ใหญ่) · ขนาด frame ×1.5/2/3</td><td class="n">0 / 0 / 0%</td><td class="n">0%</td><td>ไม่เด้ง</td></tr>
+<tr><td>DHCP ล้มเหลว (client ขอ IP ซ้ำ) · DHCP +1/3/8 ต่อวินาที</td><td class="n">0 / 0 / 7.5%</td><td class="n">0%</td><td>5% ป้าย “DHCP flood / rogue DHCP”</td></tr>
+<tr><td>Auth/association ล้มเหลววนซ้ำ (รหัสผิด, RADIUS ล่ม)</td><td class="n">5 / 100 / 100%</td><td class="n">5%</td><td>ไม่เด้ง</td></tr>
+<tr><td>AP reboot (เตะ client ทั้งหมดแล้วกลับเข้ามาใหม่)</td><td class="n">100 / 100 / 100%</td><td class="n">100%</td><td>100% ป้าย “Deauthentication / Disassociation attack”</td></tr>
+<tr><td>Broadcast/multicast storm (mDNS/SSDP)</td><td class="n">100 / 100 / 100%</td><td class="n">100%</td><td>100% ป้าย “SSDP flood / amplification”</td></tr>
+</table></div>
+<div class="note"><b>สัญญาณอ่อนแจ้งเตือนไหม: ไม่</b> แม้ลด 20 dB คะแนนกลางของ A ขยับจาก 0.35 เป็นแค่ 0.52 (threshold 4.05) เพราะ
+(1) <code>signal_mean</code> ปกติก็แกว่งกว้างมาก: p1 −80 dBm, กลาง −61, p99 −37, IQR 15 dB เนื่องจาก sensor ได้ยินทั้งเครื่องใกล้และไกล ค่าเฉลี่ยรวมทั้งช่องจึงไม่บอกว่าใครอ่อนลง
+(2) ส่วน robust z และ ECOD ของ A รวมถึงกฎ B ดูเฉพาะค่าที่ <b>สูงขึ้น</b> (ออกแบบมาเพื่อการโจมตีที่เพิ่ม frame) ค่าที่ลดลงจึงมีแค่ GMM ที่มองเห็น
+(3) retry สูงก็เป็นเรื่องปกติของช่องนี้ (p99 = 36%, p99.9 = 89%)
+ปัญหาประเภท “ของหายไป” ทั้งหมด (AP ดับ, ช่องว่าง, Internet ล่ม) จึงจับไม่ได้ด้วยเหตุผลเดียวกัน ส่วนที่จับได้คือปัญหาที่ <b>เพิ่ม</b> frame จัดการ/broadcast แต่ B ติดป้ายเป็นการโจมตี</div>
+<p>ถ้าต้องการให้แจ้งเรื่องสัญญาณอ่อน ควรเพิ่ม feature ราย BSSID แทนการแก้โมเดล: sensor อยู่กับที่ ดังนั้น RSSI ของ beacon จาก AP ที่รู้จัก (protected SSID) ควรนิ่ง ถ้าลดลงเกิน ~6–10 dB จาก baseline ของ BSSID นั้นต่อเนื่องหลายนาที = AP ลด power/เสาเสีย/มีสิ่งกีดขวาง · และ “beacon ของ BSSID ที่รู้จักหายไป &gt; 30 s” = AP ดับ ทั้งสองแบบทำเป็นกฎแบบสองทาง (ลดลงก็แจ้ง) และติดป้ายเป็น performance ไม่ใช่การโจมตี</p>
+
 <h2>5. สิ่งที่เจอระหว่างทดสอบ</h2>
 <ol>
 <li><b>กฎ B "Interference / jamming" ไม่มีวันเด้ง:</b> เกณฑ์ของ <code>retry_ratio</code> = ค่าสูงสุดใน baseline × 1.2 = <b>1.2</b> แต่ retry_ratio เป็นสัดส่วน สูงสุดได้แค่ 1.0 <span class="pill warn">bug</span> ควรใช้ percentile หรือกำหนดเพดาน (เช่น 0.6 ต่อเนื่อง ≥10 วินาที) แทน</li>

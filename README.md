@@ -12,6 +12,7 @@ the pages render at `https://wnda-system.github.io/wids-docs/`.
 | [detector-a/models.html](detector-a/models.html) | How each model works: the ensemble in use and the close alternatives |
 | [detector-a/model-comparison.html](detector-a/model-comparison.html) | How the unsupervised model was chosen: test design and results |
 | [detector-a/performance-anomalies.html](detector-a/performance-anomalies.html) | Can detector A flag Wi-Fi performance anomalies? Real-data check and simulated injection results |
+| [detector-a/complexity.html](detector-a/complexity.html) | Performance and complexity of the unsupervised pipeline: capture, live scoring, hourly retrain; the ARP seed bottleneck |
 | [edge/summary.html](edge/summary.html) | Edge sensor overview: status of detectors A, B, LightGBM and C, performance, next steps |
 | [edge/performance.html](edge/performance.html) | Edge sensor performance with A + B + LightGBM: CPU, RAM, disk, the RAM growth and its fix |
 | [edge/test-plan.html](edge/test-plan.html) | Test plan for 7 attack types and 5 performance anomaly types on the edge sensor |

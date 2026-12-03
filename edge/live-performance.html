@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live sensor performance</title>
+<style>
+:root{--bg:#faf9f5;--card:#fff;--text:#1f1e1b;--muted:#5f5e5a;--line:#d3d1c7;--accent:#534ab7;--code:#f1efe8;
+--ok:#0f6e56;--ok-f:#e1f5ee;--warn:#993c1d;--warn-f:#faece7;--bar:#7f77dd;--bar2:#d85a30}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1b19;--card:#262522;--text:#ecebe6;--muted:#b4b2a9;--line:#444441;--accent:#afa9ec;--code:#2c2c2a;
+--ok:#5dcaa5;--ok-f:#04342c;--warn:#f0997b;--warn-f:#4a1b0c;--bar:#afa9ec;--bar2:#f0997b}}
+:root[data-theme="dark"]{--bg:#1c1b19;--card:#262522;--text:#ecebe6;--muted:#b4b2a9;--line:#444441;--accent:#afa9ec;--code:#2c2c2a;
+--ok:#5dcaa5;--ok-f:#04342c;--warn:#f0997b;--warn-f:#4a1b0c;--bar:#afa9ec;--bar2:#f0997b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans Thai","Sarabun","Leelawadee UI",system-ui,sans-serif;line-height:1.75;font-size:16px}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:28px;font-weight:600;margin:0 0 4px}
+h2{font-size:21px;font-weight:600;margin:44px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17px;font-weight:600;margin:24px 0 6px}
+.sub{color:var(--muted);margin:0 0 24px}
+a{color:var(--accent)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile .k{font-size:13px;color:var(--muted)}
+.tile .v{font-size:24px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+.tile .d{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl{overflow-x:auto}
+.note{border-left:3px solid var(--accent);padding:4px 14px;margin:14px 0;color:var(--muted)}
+.note.w{border-left-color:var(--bar2)}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-f)}
+.pill.warn{color:var(--warn);background:var(--warn-f)}
+ol li,ul li{margin:4px 0}
+.bars{margin:10px 0 4px}
+.bar-row{display:grid;grid-template-columns:170px 1fr 80px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bar-row .track{background:var(--code);border-radius:4px;height:14px;overflow:hidden}
+.bar-row .fill{height:100%;background:var(--bar);border-radius:4px}
+.bar-row .fill.b{background:var(--bar2)}
+.bar-row .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
+.flow .st{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.flow .st b{display:block;font-size:14.5px}
+.flow .st span{color:var(--muted);font-size:13px}
+.flow .ar{align-self:center;color:var(--muted)}
+@media (max-width:520px){.bar-row{grid-template-columns:120px 1fr 64px}.flow .ar{display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Performance จากการใช้งานจริงบน sensor</h1>
+<p class="sub">ตัวเลขจาก sensor ที่รันต่อเนื่องในวิทยาเขต (ช่อง 100 HT40+, Celeron N4000 2 core, RAM 7.8 GB) · ข้อมูล 23 พ.ย. – 3 ธ.ค. 2026 · เปรียบเทียบก่อนและหลังแก้ ARP seed (<code>3a98fcc</code>, service restart 3 ธ.ค. 06:13) · <a href="../index.html">กลับหน้ารวมเอกสาร</a></p>
+
+<div class="tiles">
+  <div class="tile"><div class="k">ความล่าช้าของการตัดสิน</div><div class="v">6–15 s</div><div class="d">เดิม 56–111 s</div></div>
+  <div class="tile"><div class="k">วินาทีที่ไม่ถูกตัดสิน</div><div class="v">0.3%</div><div class="d">เดิม 2.9–5.3% ต่อวัน</div></div>
+  <div class="tile"><div class="k">Alert “ARP spoofing” ผิด</div><div class="v">0 / วัน</div><div class="d">เดิม 33–159 ครั้งต่อวัน</div></div>
+  <div class="tile"><div class="k">Alert ของ A</div><div class="v">0.7 / ชม.</div><div class="d">เป้า ≤ 1 ครั้ง/ชม.</div></div>
+</div>
+
+<div class="note"><b>สรุป:</b> หลังแก้ ARP seed ระบบตัดสินแต่ละวินาทีได้ภายในราว 10 วินาที แทบไม่มีวินาทีหาย และ alert ARP spoofing ปลอมที่เคยเป็นส่วนใหญ่ของ alert ทั้งหมดหายไปเลย ตอนนี้ alert ที่ส่งจริงเหลือวันละไม่กี่ครั้ง ซึ่งเป็นระดับที่คนดูแลตามดูได้ ปัญหาที่ยังเหลือคือ <b>RAM peak สูง (6.2 GB จาก 7.8 GB)</b>, <b>ความล่าช้าเพิ่มเป็น 20–50 s ระหว่างเทรนใหม่</b> และ <b>Model C ใช้ไม่ได้ (ต่อไม่ติดทุกครั้ง)</b></div>
+
+<h2>1. ก่อนและหลังแก้ ARP seed</h2>
+<div class="tbl"><table>
+<tr><th>ตัวชี้วัด</th><th class="n">ก่อน (30 พ.ย. – 2 ธ.ค.)</th><th class="n">หลัง (3 ธ.ค., 10 ชม.)</th><th>วัดจาก</th></tr>
+<tr><td>เวลา 1 รอบ tick ที่ 200 fps (offline)</td><td class="n">16.1 s</td><td class="n">2.3 s</td><td>replay chunk จริง 90 s ผ่านโค้ดของ tick</td></tr>
+<tr><td>&nbsp;&nbsp;ในนั้นคือ <code>windows()</code></td><td class="n">13.8 s</td><td class="n">0.26 s</td><td>เหมือนกัน</td></tr>
+<tr><td>ความล่าช้า live (วินาทีล่าสุดที่ตัดสินแล้ว เทียบเวลาจริง)</td><td class="n">56–111 s</td><td class="n">6–15 s</td><td>ดู <code>features.csv</code> ทุก 5 s นาน 3 นาที</td></tr>
+<tr><td>วินาทีที่ไม่เคยถูกตัดสิน</td><td class="n">2,491–4,549 / วัน</td><td class="n">100 ใน 35,720 s</td><td>นับ <code>win</code> ที่ขาดใน <code>features.csv</code></td></tr>
+<tr><td>Alert ARP spoofing (B)</td><td class="n">68–159 / วัน</td><td class="n">0</td><td><code>alerts.jsonl</code></td></tr>
+<tr><td>วินาทีที่ B flag</td><td class="n">84–170 / วัน</td><td class="n">1</td><td><code>features.csv</code> คอลัมน์ <code>b_alert</code></td></tr>
+</table></div>
+<p>ช่วงก่อนแก้ วินาทีที่หายส่วนใหญ่เกิดเพราะ tick ช้ากว่า 87 s จนข้อมูลหลุดออกจาก buffer 90 s ก่อนถูกตัดสิน ตัวเลขรายวันรวมช่วง restart ด้วย (แต่ละครั้งหาย ~2.5 นาที) ดูต้นเหตุและวิธีแก้ใน <a href="../detector-a/complexity.html">Performance และ Complexity</a></p>
+
+<h2>2. ผลรายวัน (ตั้งแต่ใช้ ensemble 23 พ.ย.)</h2>
+<div class="tbl"><table>
+<tr><th>วัน</th><th class="n">วินาทีที่หาย</th><th class="n">frame/s (median)</th><th class="n">Alert A</th><th class="n">Alert B</th><th class="n">A+B</th><th class="n">ในนั้นเป็น ARP</th></tr>
+<tr><td>23 พ.ย.</td><td class="n">3,562</td><td class="n">96</td><td class="n">1,323</td><td class="n">77</td><td class="n">10</td><td class="n">80</td></tr>
+<tr><td>24 พ.ย.</td><td class="n">959</td><td class="n">100</td><td class="n">101</td><td class="n">150</td><td class="n">4</td><td class="n">147</td></tr>
+<tr><td>25 พ.ย.</td><td class="n">2,354</td><td class="n">120</td><td class="n">72</td><td class="n">159</td><td class="n">4</td><td class="n">155</td></tr>
+<tr><td>26 พ.ย.</td><td class="n">1,785</td><td class="n">80</td><td class="n">14</td><td class="n">98</td><td class="n">1</td><td class="n">98</td></tr>
+<tr><td>27 พ.ย.</td><td class="n">1,685</td><td class="n">92</td><td class="n">16</td><td class="n">134</td><td class="n">2</td><td class="n">127</td></tr>
+<tr><td>28 พ.ย.</td><td class="n">982</td><td class="n">54</td><td class="n">0</td><td class="n">44</td><td class="n">0</td><td class="n">44</td></tr>
+<tr><td>29 พ.ย.</td><td class="n">995</td><td class="n">65</td><td class="n">0</td><td class="n">33</td><td class="n">0</td><td class="n">33</td></tr>
+<tr><td>30 พ.ย.</td><td class="n">4,549</td><td class="n">78</td><td class="n">2</td><td class="n">134</td><td class="n">0</td><td class="n">130</td></tr>
+<tr><td>1 ธ.ค.</td><td class="n">3,326</td><td class="n">96</td><td class="n">17</td><td class="n">161</td><td class="n">6</td><td class="n">159</td></tr>
+<tr><td>2 ธ.ค.</td><td class="n">2,491</td><td class="n">111</td><td class="n">7</td><td class="n">81</td><td class="n">1</td><td class="n">68</td></tr>
+<tr><td><b>3 ธ.ค. (หลังแก้)</b></td><td class="n">100*</td><td class="n">73</td><td class="n">7</td><td class="n">1</td><td class="n">0</td><td class="n">0</td></tr>
+</table></div>
+<p class="sub">Alert = จำนวนครั้ง (episode) ใน <code>alerts.jsonl</code> · *นับตั้งแต่ 06:20 ถึง 16:15 (ไม่รวมช่วง restart) · 23–25 พ.ย. A ยังมี alert มากเพราะเป็นช่วงเปลี่ยนจาก Isolation Forest มาเป็น ensemble และยังแก้เรื่อง threshold อยู่ · 28–29 พ.ย. A เป็น 0 เพราะ bug threshold 7.00 (แก้แล้ว ดู <a href="summary.html">สรุป Edge</a>)</p>
+
+<h3>Alert ที่ส่งจริงหลังแก้ (3 ธ.ค. 06:13–16:15)</h3>
+<ul>
+<li><b>A 7 ครั้ง</b> ทั้งหมดยาว 1 วินาที คะแนนเหนือ threshold นิดเดียว (เช่น 4.41 เทียบ 4.45) และเป็น deauth/disassoc 1–2 frame ซึ่งเป็นพฤติกรรมปกติของ client ได้เหมือนกัน · Brain Power วัด false alarm ได้ 0 ครั้ง/ชม. ใน 25 ชม. ล่าสุด, power 99.2, stability 96.8</li>
+<li><b>B 1 ครั้ง</b> deauth ที่ sequence number ไม่ตรงกับ AP</li>
+</ul>
+<div class="note w">ไม่มี ground truth ว่า alert ไหนเป็นการโจมตีจริงในข้อมูล live จึงคำนวณ precision/recall จากการใช้งานจริงไม่ได้ ตัวเลข accuracy มาจากการโจมตีจำลอง (<a href="../detector-a/model-comparison.html">เปรียบเทียบโมเดล</a>) และ mock dataset (<a href="../detector-a/performance-anomalies.html">ปัญหา performance</a>) การวัดกับการโจมตีจริงต้องทำตาม <a href="test-plan.html">test plan</a> ซึ่งยังไม่ได้ทำ</div>
+
+<h2>3. ทรัพยากรเครื่อง</h2>
+<div class="tbl"><table>
+<tr><th>รายการ</th><th class="n">ค่า</th><th>หมายเหตุ</th></tr>
+<tr><td>CPU ของ service</td><td class="n">~76% ของ 1 core</td><td>เฉลี่ย 10 ชม. (เครื่องมี 2 core) · thread ที่ใช้มากสุด ~56% ของ 1 core (น่าจะเป็นตัวจับ frame)</td></tr>
+<tr><td>RAM ปกติ</td><td class="n">1.7 GB</td><td>ใกล้เคียง 2.1 GB ที่วัด 29 พ.ย.</td></tr>
+<tr><td>RAM ระหว่างเทรนใหม่</td><td class="n">3.9 GB</td><td>ทุกชั่วโมง ราว 2–4 นาที</td></tr>
+<tr><td>RAM peak ตั้งแต่ restart</td><td class="n">6.2 GB</td><td><code>VmHWM</code> · น่าจะเป็นตอนเริ่ม service (โหลด features.csv 660 MB + เทรนครั้งแรก) เหลือ RAM ว่างไม่ถึง 2 GB</td></tr>
+<tr><td>เทรนใหม่</td><td class="n">ทุก 1 ชม.</td><td>10 ครั้งวันนี้ ไม่มีพัง · ใช้ 1.97 M วินาที · threshold 4.25–4.91</td></tr>
+<tr><td>Disk</td><td class="n">51 / 114 GB</td><td>raw chunk 12.9 GB, <code>features.csv</code> 679 MB (โตไม่หยุดเพราะ <code>feat_retention</code> ปิด)</td></tr>
+<tr><td>ทราฟฟิก</td><td class="n">50–230 frame/s</td><td>median รายวัน 54–120 · ผู้ส่งต่อนาที ~40–50 เครื่อง</td></tr>
+</table></div>
+
+<h2>4. ตัวตรวจอื่นบน sensor</h2>
+<div class="tbl"><table>
+<tr><th>ตัว</th><th>สถานะ</th><th>ตัวเลข 24 ชม.</th></tr>
+<tr><td>LightGBM (shadow)</td><td><span class="pill ok">ทำงาน</span></td><td>276 chunk จาก 288, ไม่มีพัง, ไม่มีคิวค้าง, ~13 s ต่อ chunk · ทายว่าไม่ใช่ Normal 0.41% ของ window (29 พ.ย. ตอนใช้โมเดลก่อนหน้า ได้ 78%)</td></tr>
+<tr><td>Model C (shadow)</td><td><span class="pill warn">ใช้ไม่ได้</span></td><td>สำเร็จ 0 ครั้ง ล้มเหลว 4,106 ครั้ง (<code>Connection reset by peer</code>) · tunnel ฝั่ง edge ขึ้นอยู่ แต่ service ฝั่ง server ไม่ตอบ · ไม่กระทบการแจ้งเตือนของ A/B</td></tr>
+</table></div>
+
+<h2>5. ที่ยังต้องแก้</h2>
+<ol>
+<li><b>ความล่าช้าตอนเทรน:</b> ระหว่างเทรนใหม่ (และตอนมีงานหนักอื่นบนเครื่อง) ความล่าช้าขึ้นไป 20–50 s เพราะ 2 core ต้องแบ่งกันระหว่างจับ frame, tick และเทรน ยังไม่ถึง 87 s ที่จะทำให้วินาทีหาย</li>
+<li><b>ส่วนที่ช้าที่สุดใน tick ตอนนี้</b> คือ <code>pd.DataFrame(rows)</code> (1.9 s ที่ 200 fps, 8 s ที่ 800 fps) ถ้าทราฟฟิกเกิน ~400 fps tick จะเกิน 5 s · แก้ได้ด้วยการเก็บเฉพาะ field ที่ feature ใช้ (25 จาก 164)</li>
+<li><b>RAM peak 6.2 GB</b> ตอนเริ่ม service · ควรอ่าน features.csv เฉพาะ 28 วันที่ใช้ และเปิด <code>feat_retention</code></li>
+<li><b>Model C</b> ต้องเปิด service ฝั่ง server หรือปิด client ไว้ก่อน (ตอนนี้ลองต่อทุก 5 s แล้วล้มเหลว)</li>
+<li><b>ทดสอบการโจมตีจริงแบบควบคุม</b> ตาม test plan เพื่อให้มี accuracy จากการใช้งานจริง</li>
+</ol>
+
+<h2>6. วิธีวัด</h2>
+<ul>
+<li>ความล่าช้า: อ่าน <code>win</code> แถวสุดท้ายของ <code>features.csv</code> ทุก 5 s นาน 3 นาที (3 ธ.ค. 16:22) เทียบกับเวลาเครื่อง · ช่วง 16:14–16:17 ที่เครื่องกำลังเทรนและรันสคริปต์วิเคราะห์ วัดได้ 15–50 s</li>
+<li>วินาทีที่หาย, alert ต่อวัน: <code>features.csv</code> (3.49 M แถว) และ <code>alerts.jsonl</code> (23,226 รายการ)</li>
+<li>เวลา tick offline: <code>bench_tick.py</code> replay chunk <code>capture_20261203_161119</code> (219 fps) ที่ 50–800 fps ด้วย context จริง (ARP binding 7,064 รายการ) · nice 19 ขณะ service รันอยู่ ตัวเลขจึงสูงกว่าเครื่องว่างเล็กน้อย</li>
+<li>CPU/RAM: <code>ps</code>, <code>top -H</code>, <code>/proc/&lt;pid&gt;/status</code> · สถานะตัวตรวจ: <code>/api/monitor/status</code></li>
+</ul>
+</main>
+</body>
+</html>

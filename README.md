@@ -14,6 +14,7 @@ the pages render at `https://wnda-system.github.io/wids-docs/`.
 | [detector-a/performance-anomalies.html](detector-a/performance-anomalies.html) | Can detector A flag Wi-Fi performance anomalies? Real-data check and simulated injection results |
 | [detector-a/complexity.html](detector-a/complexity.html) | Performance and complexity of the unsupervised pipeline: capture, live scoring, hourly retrain; the ARP seed bottleneck |
 | [edge/summary.html](edge/summary.html) | Edge sensor overview: status of detectors A, B, LightGBM and C, performance, next steps |
+| [edge/live-performance.html](edge/live-performance.html) | Real-world performance on the sensor: decision lag, lost seconds, alerts per day, CPU/RAM, before and after the ARP seed fix |
 | [edge/performance.html](edge/performance.html) | Edge sensor performance with A + B + LightGBM: CPU, RAM, disk, the RAM growth and its fix |
 | [edge/test-plan.html](edge/test-plan.html) | Test plan for 7 attack types and 5 performance anomaly types on the edge sensor |
 
